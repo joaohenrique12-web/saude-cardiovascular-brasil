@@ -1,0 +1,7 @@
+pysus>=2.12
+pandas
+pyarrow
+duckdb
+openpyxl
+plotly
+streamlit

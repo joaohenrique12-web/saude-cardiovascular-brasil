@@ -1,0 +1,17 @@
+# ambiente
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.idea/
+.vscode/
+
+# dados (grandes demais para o GitHub e reproduzíveis pelos scripts)
+data/
+*.parquet
+*.zip
+*.log
+dados/
+
+# streamlit
+.streamlit/secrets.toml
