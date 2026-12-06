@@ -1,0 +1,5 @@
+perfil,pessoas,idade_media,dias_internacao,pct_uti,internacoes_6m,meses_ambulatorio_6m,pct_diabetes,pct_hipertensao,pct_isquemica,pct_fa,pct_renal,pct_dialise,pct_reint_180d,pct_sem_cardio,pct_sem_consulta,silhueta,prot_pct_uti,prot_pct_diabetes,prot_pct_hipertensao,prot_pct_isquemica,prot_pct_fa,prot_pct_renal,prot_pct_dialise,prot_pct_reint_180d,prot_pct_sem_cardio,prot_pct_sem_consulta
+1,13145,65.9,6.0,0.0,0.3,2.4,0.0,4.1,19.2,0.0,2.0,0.0,20.0,90.5,82.2,0.258,False,False,False,False,False,False,False,False,False,False
+2,4702,63.8,13.0,93.2,0.3,2.5,0.0,5.4,30.8,0.0,8.5,4.8,16.3,89.7,79.6,0.258,False,False,False,False,False,False,False,False,False,False
+3,366,66.8,7.0,29.0,0.8,2.8,2.7,8.7,21.6,100.0,2.5,2.5,18.0,80.3,72.1,0.258,False,False,False,False,False,True,True,False,False,False
+4,1077,67.8,7.0,23.7,0.5,4.1,100.0,6.1,19.5,0.0,5.7,0.9,19.6,92.6,81.6,0.258,False,False,False,False,False,False,True,False,False,False

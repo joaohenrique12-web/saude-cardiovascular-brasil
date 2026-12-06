@@ -1,0 +1,6 @@
+regiao,pessoas,sem_consulta,sem_cardio,com_dapa,reint_ic,pct_sem_consulta,pct_sem_cardio,pct_com_dapa,pct_reint_ic,prot_pct_sem_consulta,prot_pct_sem_cardio,prot_pct_com_dapa,prot_pct_reint_ic
+Centro-Oeste,1071,970,1022,50,130,90.6,95.4,4.7,12.1,False,False,False,False
+Nordeste,1959,1662,1793,91,225,84.8,91.5,4.6,11.5,False,False,False,False
+Norte,550,457,513,<10,59,83.1,93.3,,10.7,False,False,False,False
+Sudeste,9767,8042,8927,766,1311,82.3,91.4,7.8,13.4,False,False,False,False
+Sul,4538,3334,3825,213,632,73.5,84.3,4.7,13.9,False,False,False,False

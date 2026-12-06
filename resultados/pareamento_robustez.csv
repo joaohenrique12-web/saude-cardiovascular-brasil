@@ -1,0 +1,13 @@
+exposicao,razao,semente,rr,ic95_inf,ic95_sup,p,expostos_pareados,controles
+Cardiologista,1:1,42,0.863,0.73,1.019,0.083,1753,1753
+Cardiologista,1:1,1,0.831,0.705,0.98,0.0282,1757,1757
+Cardiologista,1:1,7,0.852,0.723,1.003,0.0542,1760,1760
+Cardiologista,1:1,123,0.828,0.702,0.976,0.0247,1758,1758
+Cardiologista,1:1,2026,0.831,0.705,0.979,0.0267,1757,1757
+Cardiologista,1:2,42,0.929,0.798,1.083,0.3479,1753,3064
+Consulta especializada,1:1,42,0.992,0.87,1.132,0.9085,2979,2979
+Consulta especializada,1:1,1,1.023,0.897,1.167,0.7325,2981,2981
+Consulta especializada,1:1,7,1.005,0.881,1.148,0.9387,2979,2979
+Consulta especializada,1:1,123,0.99,0.865,1.132,0.8788,2979,2979
+Consulta especializada,1:1,2026,1.003,0.878,1.145,0.9696,2980,2980
+Consulta especializada,1:2,42,1.011,0.896,1.141,0.8578,2979,4557

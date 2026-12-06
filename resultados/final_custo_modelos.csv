@@ -1,0 +1,9 @@
+analise,desfecho,exposicao,n,expostos,razao,ic95_inf,ic95_sup,p
+Com consulta especializada – 6m – qualquer causa,custo_total_6m_mil,consulta,17885,3420,1.084,0.935,1.258,0.2839
+Com consulta especializada – 6m – só IC,custo_ic_6m_mil,consulta,17885,3420,1.031,0.793,1.342,0.8174
+Com cardiologista – 6m – qualquer causa,custo_total_6m_mil,cardio,17885,1805,1.036,0.848,1.265,0.7286
+Com cardiologista – 6m – só IC,custo_ic_6m_mil,cardio,17885,1805,1.066,0.75,1.515,0.7231
+Com consulta especializada – 12m – qualquer causa,custo_total_12m_mil,consulta,14483,2773,1.134,1.004,1.281,0.0423
+Com consulta especializada – 12m – só IC,custo_ic_12m_mil,consulta,14483,2773,1.134,0.908,1.416,0.269
+Com cardiologista – 12m – qualquer causa,custo_total_12m_mil,cardio,14483,1445,1.056,0.891,1.251,0.5311
+Com cardiologista – 12m – só IC,custo_ic_12m_mil,cardio,14483,1445,1.194,0.884,1.613,0.2486

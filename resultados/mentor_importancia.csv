@@ -1,0 +1,28 @@
+variavel,importancia_auc,dp
+Custo da internação (log),0.0329,0.0062
+Idade,0.0136,0.0036
+Diárias de UTI,0.0051,0.0008
+Meses com atendimento ambulatorial (6m),0.0041,0.0015
+Dias de internação,0.0038,0.0012
+Internações nos 6 meses anteriores,0.0033,0.0013
+Diálise (6m antes),0.0033,0.0013
+Registros cardiometabólicos antes de 2022,0.0027,0.0014
+Sexo masculino,0.0009,0.0015
+Internações anteriores (desde 2022),0.0008,0.0019
+Hipertensão,0.0008,0.0011
+Região Nordeste,0.0007,0.0003
+Diabetes,0.0005,0.0003
+DPOC,0.0003,0.0006
+Doença renal crônica,0.0002,0.0002
+Região Sul,0.0002,0.0016
+Consulta especializada (6m antes),0.0,0.0
+Passou pela UTI,0.0,0.0
+Cardiologista nos 6 meses anteriores,0.0,0.0
+Região Centro-Oeste,0.0,0.0
+Obesidade,0.0,0.0
+AVC,0.0,0.0
+Fibrilação atrial,-0.0003,0.0002
+Região Sudeste,-0.0004,0.0001
+Grupos cardiometabólicos antes de 2022,-0.0005,0.0009
+Doença isquêmica,-0.0013,0.0006
+Medicamento especializado (6m antes),-0.0021,0.0012

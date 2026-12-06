@@ -1,0 +1,17 @@
+janela_meses,tipo,grupo,pessoas,media,mediana,pct_com_custo
+6,Qualquer causa,Sem consulta,14465,2017.2,0.0,29.5
+6,Qualquer causa,Com consulta especializada,3420,2302.8,0.0,32.3
+6,Só IC,Sem consulta,14465,778.2,0.0,13.1
+6,Só IC,Com consulta especializada,3420,843.5,0.0,13.3
+6,Qualquer causa,Sem cardiologista,16080,2050.5,0.0,30.2
+6,Qualquer causa,Com cardiologista,1805,2261.5,0.0,28.6
+6,Só IC,Sem cardiologista,16080,779.9,0.0,13.2
+6,Só IC,Com cardiologista,1805,886.8,0.0,12.6
+12,Qualquer causa,Sem consulta,11710,3458.4,0.0,42.2
+12,Qualquer causa,Com consulta especializada,2773,4277.5,0.0,46.5
+12,Só IC,Sem consulta,11710,1263.0,0.0,18.8
+12,Só IC,Com consulta especializada,2773,1565.8,0.0,21.0
+12,Qualquer causa,Sem cardiologista,13038,3551.7,0.0,43.1
+12,Qualquer causa,Com cardiologista,1445,4188.3,0.0,41.7
+12,Só IC,Sem cardiologista,13038,1277.3,0.0,19.1
+12,Só IC,Com cardiologista,1445,1714.9,0.0,20.1

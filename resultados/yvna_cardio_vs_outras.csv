@@ -1,0 +1,5 @@
+analise,desfecho,exposicao,n,expostos,razao,ic95_inf,ic95_sup,p
+Cardiologista × outras especialidades,reint_ic_6m,cardio,3420,1805,0.868,0.728,1.033,0.1109
+Cardiologista × outras especialidades,n_reint_ic,cardio,3420,1805,0.906,0.743,1.106,0.3316
+Cardiologista × outras especialidades,dias_ic,cardio,3420,1805,0.891,0.665,1.194,0.4388
+Cardiologista × outras especialidades,custo_ic_mil,cardio,3420,1805,1.015,0.658,1.565,0.946

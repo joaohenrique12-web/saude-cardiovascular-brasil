@@ -1,0 +1,5 @@
+analise,modelo,estimativa,ic95_inf,ic95_sup,p,n,eventos
+Tempo até 1ª reinternação IC: consulta,Cox (HR),0.982,0.907,1.063,0.6578,17885,4351
+Tempo até 1ª reinternação IC: cardiologista (exploratório),Cox (HR),0.944,0.853,1.045,0.27,17885,4351
+Reinternações IC recorrentes: consulta,Poisson c/ offset (razão de taxas),1.004,0.916,1.1,0.9343,17885,6826
+Reinternações IC recorrentes: cardiologista (exploratório),Poisson c/ offset (razão de taxas),1.008,0.898,1.131,0.8945,17885,6826

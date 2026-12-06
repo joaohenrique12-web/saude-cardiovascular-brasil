@@ -1,310 +1,1036 @@
 """
-Dashboard — Saúde Cardiovascular no Brasil (SIM + SIH/DATASUS, 2015–2024)
-Study-a-thon RWE Brasil 2026
+CardioRadar — Study-a-thon RWE Brasil 2026
+Time DataPulse — a lacuna de acompanhamento após a 1ª internação por IC (coorte Nexus).
 
-Rodar (na raiz do projeto):
+Lê apenas tabelas AGREGADAS em resultados/ (geradas pelos scripts da pasta scripts/),
+com grupos < 10 pessoas suprimidos. Nenhum dado individual.
+
+Rodar localmente (a partir da raiz do projeto, para carregar .streamlit/config.toml):
+    pip install streamlit plotly pandas
     streamlit run dashboard/app.py
-
-Lê:  data/final/indicadores.parquet          (calcular_indicadores.py)
-     data/final/qualidade_sim_uf_ano.parquet (qualidade_sim.py) — opcional
 """
 import json
+import re
 import urllib.request
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-RAIZ = Path(__file__).resolve().parent.parent
-FINAL = RAIZ / "data" / "final"
-CACHE_GEO = RAIZ / "data" / "raw" / "ibge" / "uf_brasil.geojson"
-URL_GEO = ("https://servicodados.ibge.gov.br/api/v3/malhas/paises/BR"
-           "?formato=application/vnd.geo+json&intrarregiao=UF&qualidade=minima")
+RES = Path(__file__).resolve().parent.parent / "resultados"
+NAVY, CORAL, AZUL, CINZA, CLARO = "#0B1640", "#E8503A", "#2E6FB7", "#9AA5B1", "#EEF5FB"
+VERDE = "#1E9E6A"
+MESES_COORTE = 33  # altas de jul/2022 a mar/2025
+GEOJSON_UF = ("https://raw.githubusercontent.com/codeforamerica/click_that_hood/"
+              "master/public/data/brazil-states.geojson")
+EQUIPE = "Yvna Rosa · Silvia Brandão · Jecika Lilia Saito · João Henrique"
 
-UF_COD = {
-    "RO": "11", "AC": "12", "AM": "13", "RR": "14", "PA": "15", "AP": "16", "TO": "17",
-    "MA": "21", "PI": "22", "CE": "23", "RN": "24", "PB": "25", "PE": "26", "AL": "27", "SE": "28", "BA": "29",
-    "MG": "31", "ES": "32", "RJ": "33", "SP": "35", "PR": "41", "SC": "42", "RS": "43",
-    "MS": "50", "MT": "51", "GO": "52", "DF": "53",
-}
-TODAS = "Todas (CV estrito)"
-REGIAO = {uf: r for r, lista in {
-    "Norte": "RO AC AM RR PA AP TO", "Nordeste": "MA PI CE RN PB PE AL SE BA",
-    "Sudeste": "MG ES RJ SP", "Sul": "PR SC RS", "Centro-Oeste": "MS MT GO DF"}.items() for uf in lista.split()}
+st.set_page_config(page_title="CardioRadar · IC no SUS", page_icon="🫀", layout="wide")
 
-INDICADORES = {
-    "taxa_obitos_padronizada": ("Mortalidade padronizada por idade (/100 mil)", ".1f"),
-    "taxa_obitos_bruta": ("Mortalidade bruta (/100 mil)", ".1f"),
-    "obitos": ("Óbitos (n)", ",.0f"),
-    "taxa_internacoes_padronizada": ("Internações padronizadas por idade (/100 mil)", ".1f"),
-    "taxa_internacoes_bruta": ("Internações bruta (/100 mil)", ".1f"),
-    "internacoes": ("Internações (n)", ",.0f"),
-    "letalidade_hosp_pct": ("Letalidade hospitalar (%)", ".1f"),
-    "pct_obitos_no_hospital": ("Óbitos que ocorreram em internação SUS (%)", ".1f"),
-    "valor_medio_aih": ("Custo médio por internação (R$)", ",.0f"),
-    "permanencia_media_dias": ("Permanência média (dias)", ".1f"),
-    "pct_uti": ("Internações com UTI (%)", ".1f"),
-}
+# ----------------------------------------------------------------------------
+# Estilo
+# ----------------------------------------------------------------------------
+st.markdown(f"""
+<style>
+.block-container {{padding-top: 1.2rem; padding-bottom: 2rem; max-width: 1350px;}}
+.banner {{background: {NAVY}; color: white; border-radius: 18px; padding: 26px 32px 22px 32px;
+          margin-bottom: 18px; position: relative; overflow: hidden;}}
+.banner .tag {{color: {CORAL}; font-weight: 700; letter-spacing: .08em; font-size: .78rem;}}
+.banner h1 {{color: white; margin: 4px 0 6px 0; font-size: 2.6rem; line-height: 1.1;}}
+.banner .sub {{color: #DCE6F2; font-size: 1.12rem; max-width: 900px;}}
+.banner .autores {{color: #AFC0D6; font-size: .85rem; margin-top: 12px;}}
+.banner .onda {{position: absolute; right: 28px; bottom: 22px; display: flex; gap: 4px; align-items: center;}}
+.banner .onda span {{display: block; width: 3px; background: #8FB8E8; border-radius: 2px;}}
+.kpi {{background: white; border-radius: 16px; padding: 18px 20px; height: 100%;
+       box-shadow: 0 2px 10px rgba(11,22,64,.07); border-top: 5px solid {NAVY};}}
+.kpi.destaque {{border-top-color: {CORAL};}}
+.kpi .valor {{font-size: 2.3rem; font-weight: 800; color: {NAVY}; line-height: 1.05;}}
+.kpi.destaque .valor {{color: {CORAL};}}
+.kpi .rotulo {{font-size: .95rem; font-weight: 600; color: {NAVY}; margin-top: 4px;}}
+.kpi .nota {{font-size: .8rem; color: #5B6B7F; margin-top: 6px;}}
+.mensagem {{background: white; border-radius: 16px; padding: 18px 24px; margin: 16px 0 6px 0;
+            box-shadow: 0 2px 10px rgba(11,22,64,.07); display: flex; gap: 18px; align-items: center;}}
+.mensagem .icone {{background: {CORAL}; color: white; border-radius: 50%; min-width: 46px; height: 46px;
+                   display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: 800;}}
+.mensagem .titulo {{font-size: .78rem; font-weight: 700; color: {CORAL}; letter-spacing: .06em;}}
+.mensagem .texto {{font-size: 1.25rem; font-weight: 700; color: {NAVY};}}
+.cartao {{background: white; border-radius: 16px; padding: 18px 22px; margin-bottom: 14px;
+          box-shadow: 0 2px 10px rgba(11,22,64,.07);}}
+.cartao h4 {{margin: 0 0 8px 0; color: {NAVY};}}
+.achado {{display: flex; gap: 12px; align-items: flex-start; margin: 10px 0;}}
+.achado .num {{background: {NAVY}; color: white; border-radius: 50%; min-width: 28px; height: 28px;
+               display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .85rem;}}
+.achado .num.c {{background: {CORAL};}}
+.leia {{background: #FFF5F2; border-left: 4px solid {CORAL}; border-radius: 8px; padding: 10px 14px;
+        font-size: .9rem; color: #3A4658; margin: 6px 0 14px 0;}}
+.pill {{display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem; font-weight: 700;}}
+.pill.inc {{background: #E8EDF5; color: {NAVY};}}
+.pill.exp {{background: #FDE7E2; color: {CORAL};}}
+.stTabs [data-baseweb="tab-list"] {{gap: 6px; background: white; padding: 6px; border-radius: 14px;
+                                    box-shadow: 0 2px 10px rgba(11,22,64,.06);}}
+.stTabs [data-baseweb="tab"] {{border-radius: 10px; padding: 8px 14px; font-weight: 600;}}
+.stTabs [aria-selected="true"] {{background: {NAVY}; color: white !important;}}
+.stTabs [aria-selected="true"] p {{color: white !important;}}
+div[data-testid="stPlotlyChart"] {{background: white; border-radius: 16px; padding: 8px;
+                                   box-shadow: 0 2px 10px rgba(11,22,64,.07);}}
+.rodape {{color: #5B6B7F; font-size: .8rem; text-align: center; margin-top: 30px;}}
+</style>
+""", unsafe_allow_html=True)
 
-st.set_page_config(page_title="Saúde Cardiovascular no Brasil", page_icon="🫀", layout="wide")
+
+def layout(fig, altura=420, **kw):
+    fig.update_layout(
+        height=altura, template="plotly_white", separators=",.",
+        font=dict(family="Inter, Segoe UI, sans-serif", size=14, color=NAVY),
+        margin=dict(l=20, r=20, t=40, b=20), paper_bgcolor="white", plot_bgcolor="white",
+        hoverlabel=dict(bgcolor="white", font_size=13), legend=dict(orientation="h", y=-0.15),
+        **kw)
+    fig.update_xaxes(gridcolor="#EDF1F6", zeroline=False, fixedrange=True)  # sem zoom: o gráfico
+    fig.update_yaxes(gridcolor="#EDF1F6", zeroline=False, fixedrange=True)  # volta sempre igual
+    fig.update_layout(dragmode=False)
+    return fig
 
 
-# ----------------------------------------------------------------------------- dados
+CONFIG = {"displaylogo": False, "scrollZoom": False, "doubleClick": False,
+          "modeBarButtonsToRemove": ["zoom2d", "pan2d", "select2d", "lasso2d", "zoomIn2d", "zoomOut2d",
+                                     "autoScale2d", "resetScale2d", "zoomInGeo", "zoomOutGeo", "resetGeo"]}
+
+
+def br(v, casas=1) -> str:
+    return f"{v:,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def kpi(col, valor, rotulo, nota="", destaque=False):
+    col.markdown(f'<div class="kpi {"destaque" if destaque else ""}"><div class="valor">{valor}</div>'
+                 f'<div class="rotulo">{rotulo}</div><div class="nota">{nota}</div></div>',
+                 unsafe_allow_html=True)
+
+
+def leia(texto):
+    st.markdown(f'<div class="leia">💡 <b>Como ler:</b> {texto}</div>', unsafe_allow_html=True)
+
+
+# ----------------------------------------------------------------------------
+# Dados (somente tabelas agregadas em resultados/)
+# ----------------------------------------------------------------------------
+TEXTO = {"uf", "uf_residencia", "regiao", "sexo", "raca_cor", "faixa_etaria", "faixa", "analise", "termo",
+         "exposicao", "grupo", "modelo", "variavel", "codigo", "direcao", "etapa", "competencia",
+         "ordem_cat", "cardio", "reinternacoes_ic", "selecionada_lasso", "consulta", "nome", "versao",
+         "RR_consulta", "RR_cardio_1a", "RR_cardio_2a_ou_mais", "estrato", "tipo", "indicador", "desfecho"}
+
+
 @st.cache_data
-def carregar() -> pd.DataFrame:
-    df = pd.read_parquet(FINAL / "indicadores.parquet")
-    df["ano"] = df["ano"].astype(int)
+def ler(nome: str, texto_extra: tuple = ()) -> pd.DataFrame:
+    caminho = RES / nome
+    if not caminho.exists():
+        return pd.DataFrame()
+    df = pd.read_csv(caminho)
+    for c in df.columns:
+        if c not in TEXTO and c not in texto_extra and df[c].dtype == object:
+            df[c] = pd.to_numeric(df[c], errors="coerce")  # "<10" vira vazio
     return df
 
 
-@st.cache_data
-def carregar_qualidade() -> pd.DataFrame | None:
-    arq = FINAL / "qualidade_sim_uf_ano.parquet"
-    return pd.read_parquet(arq) if arq.exists() else None
-
-
-@st.cache_data
-def carregar_geojson() -> dict | None:
-    """Malha das UFs do IBGE (baixa uma vez e guarda em cache)."""
+@st.cache_data(ttl=24 * 3600)
+def geojson_uf():
     try:
-        if not CACHE_GEO.exists():
-            CACHE_GEO.parent.mkdir(parents=True, exist_ok=True)
-            req = urllib.request.Request(URL_GEO, headers={"User-Agent": "study-a-thon-cardio/1.0"})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                CACHE_GEO.write_bytes(r.read())
-        return _rebobinar(json.loads(CACHE_GEO.read_text(encoding="utf-8")))
+        with urllib.request.urlopen(GEOJSON_UF, timeout=10) as r:
+            gj = json.load(r)
+        return gj if "sigla" in gj["features"][0]["properties"] else None
     except Exception:  # noqa: BLE001
         return None
 
 
-def _area(anel) -> float:
-    return sum(x1 * y2 - x2 * y1 for (x1, y1), (x2, y2) in zip(anel, anel[1:] + anel[:1])) / 2
+modelos = ler("modelos_rr.csv")
+fluxo = ler("fluxo_coorte.csv")
+ilar = ler("ilar_reinternacao.csv")
+km = ler("sobrevida_km.csv")
+sobre_mod = ler("sobrevida_modelos.csv")
+n_reint = ler("sobrevida_n_reinternacoes.csv")
+oferta = ler("oferta_cardiologistas_uf.csv")
+lac_uf = ler("lacuna_por_uf_residencia.csv")
+por_sexo = ler("lacuna_por_sexo.csv")
+m_ep = ler("mentor_episodios_rr.csv")
+m_epb = ler("mentor_episodios_bruta.csv")
+m_des = ler("mentor_desempenho.csv")
+m_dec = ler("mentor_decis_risco.csv")
+m_imp = ler("mentor_importancia.csv")
+m_var = ler("mentor_variaveis.csv")
+m_perf = ler("mentor_perfis.csv")
+tempo = ler("final_tempo_consulta.csv")
+tele = ler("final_teleconsulta.csv")
+tele_ano = ler("final_teleconsulta_ano.csv")
+sel_res = ler("selecao_resultados.csv")
+sel_perf = ler("selecao_perfil.csv")
+sel_cob = ler("selecao_cobertura_uf.csv")
+sel_cob_faixa = ler("selecao_cobertura_faixa.csv")
+par_rr = ler("pareamento_rr.csv")
+par_rob = ler("pareamento_robustez.csv", ("razao",))
+par_im = ler("pareamento_iniciar_manter.csv")
+par_uf = ler("pareamento_ufs.csv")
+y_outras = ler("yvna_cardio_vs_outras.csv")
+y_did = ler("yvna_diferenca_em_diferencas.csv")
 
-
-def _rebobinar(geo: dict) -> dict:
-    """O Plotly (d3-geo) quer o anel externo no sentido horário e os buracos no anti-horário.
-    A malha do IBGE vem no padrão oposto (RFC 7946) -> o mapa vira um retângulo pintado."""
-    def poligono(aneis):
-        out = []
-        for i, anel in enumerate(aneis):
-            anel = [list(p[:2]) for p in anel]
-            horario = _area(anel) < 0
-            if (i == 0 and not horario) or (i > 0 and horario):
-                anel = anel[::-1]
-            out.append(anel)
-        return out
-    for f in geo.get("features", []):
-        g = f.get("geometry") or {}
-        if g.get("type") == "Polygon":
-            g["coordinates"] = poligono(g["coordinates"])
-        elif g.get("type") == "MultiPolygon":
-            g["coordinates"] = [poligono(p) for p in g["coordinates"]]
-    return geo
-
-
-def fmt(valor, formato: str) -> str:
-    if pd.isna(valor):
-        return "—"
-    return format(valor, formato).replace(",", "X").replace(".", ",").replace("X", ".")
-
-
-if not (FINAL / "indicadores.parquet").exists():
-    st.error("Não achei data/final/indicadores.parquet. Rode antes: python scripts/calcular_indicadores.py")
+if modelos.empty or por_sexo.empty:
+    st.error("Tabelas não encontradas em resultados/. Rode antes: python scripts/rodar_final.py")
     st.stop()
 
-df = carregar()
-qual = carregar_qualidade()
-anos = sorted(df["ano"].unique())
-grupos = [TODAS] + sorted(g for g in df["grupo_cid"].dropna().unique() if g != TODAS)
+tot = por_sexo[["pessoas", "sem_consulta", "sem_cardio", "reint_ic"]].sum()
+N = int(tot["pessoas"])
+pct_sem_consulta = 100 * tot["sem_consulta"] / N
+pct_sem_cardio = 100 * tot["sem_cardio"] / N
+pct_outra_esp = pct_sem_cardio - pct_sem_consulta
+pct_cardio = 100 - pct_sem_cardio
+pct_reint6 = 100 * tot["reint_ic"] / N
 
-# ----------------------------------------------------------------------------- filtros
-with st.sidebar:
-    st.header("Filtros")
-    ind = st.selectbox("Indicador", list(INDICADORES), format_func=lambda k: INDICADORES[k][0])
-    grupo = st.selectbox("Grupo de CID", grupos)
-    sexo = st.radio("Sexo", ["Total", "Feminino", "Masculino"], horizontal=True)
-    ano = st.select_slider("Ano", options=anos, value=anos[-1])
-    ano_base = st.select_slider("Comparar com", options=anos, value=anos[0])
-    st.divider()
-    st.caption("Fontes: SIM e SIH/SUS (DATASUS), Projeções da População IBGE Revisão 2024. "
-               "CV estrito = CID-10 I00–I99 exceto I80–I89. Taxas padronizadas pelo método direto, "
-               "população-padrão Brasil 2022.")
 
-rotulo, formato = INDICADORES[ind]
-base = df[(df.grupo_cid == grupo) & (df.sexo == sexo)]
-br = base[base.nivel == "Brasil"].set_index("ano")
-ufs = base[base.nivel == "UF"]
-regioes = base[base.nivel == "Região"]
+def linha(df: pd.DataFrame, col: str, valor: str):
+    if df.empty or col not in df:
+        return None
+    sel = df[df[col] == valor]
+    return None if sel.empty else sel.iloc[0]
 
-st.title("🫀 Saúde cardiovascular no Brasil, 2015–2024")
-st.caption(f"{grupo} · {sexo} · SIM + SIH/SUS")
 
-aba_geral, aba_mapa, aba_series, aba_cid, aba_qual, aba_dados = st.tabs(
-    ["Visão geral", "Mapa e ranking", "Séries por UF/Região", "Grupos de CID", "Qualidade dos dados", "Dados"])
+def fmt(r, col="rr") -> str:
+    if r is None:
+        return "—"
+    sup = r["ic95_sup"]
+    casas_sup = 3 if round(sup, 2) == 1.0 and sup < 1 else 2  # evita "1,00" quando é 0,999
+    return f"{br(r[col], 2)} ({br(r['ic95_inf'], 2)}–{br(sup, casas_sup)})"
 
-# ----------------------------------------------------------------------------- visão geral
-with aba_geral:
-    cols = st.columns(4)
-    kpis = [("obitos", "Óbitos", ",.0f"), ("taxa_obitos_padronizada", "Mortalidade padr. /100 mil", ".1f"),
-            ("internacoes", "Internações SUS", ",.0f"), ("letalidade_hosp_pct", "Letalidade hospitalar %", ".1f")]
-    for col, (k, nome, f) in zip(cols, kpis):
-        atual = br[k].get(ano)
-        ref = br[k].get(ano_base)
-        delta = None if pd.isna(atual) or pd.isna(ref) or not ref else f"{100 * (atual / ref - 1):+.1f}% vs {ano_base}"
-        col.metric(f"{nome} ({ano})", fmt(atual, f), delta,
-                   delta_color="inverse" if k != "internacoes" else "off")
 
-    c1, c2 = st.columns(2)
-    with c1:
-        fig = go.Figure()
-        fig.add_scatter(x=br.index, y=br["taxa_obitos_bruta"], name="Bruta", mode="lines+markers",
-                        line=dict(dash="dot"))
-        fig.add_scatter(x=br.index, y=br["taxa_obitos_padronizada"], name="Padronizada por idade",
-                        mode="lines+markers")
-        fig.update_layout(title="Mortalidade por 100 mil — bruta x padronizada (Brasil)",
-                          yaxis_title="por 100 mil hab.", hovermode="x unified", legend=dict(orientation="h"))
-        st.plotly_chart(fig, width="stretch")
-        st.caption("A bruta sobe com o envelhecimento da população; a padronizada mostra o risco real.")
-    with c2:
-        fig = go.Figure()
-        fig.add_bar(x=br.index, y=br["taxa_internacoes_padronizada"], name="Internações padr. /100 mil")
-        fig.add_scatter(x=br.index, y=br["letalidade_hosp_pct"], name="Letalidade hospitalar %",
-                        yaxis="y2", mode="lines+markers")
-        fig.add_vrect(x0=2019.5, x1=2021.5, fillcolor="gray", opacity=0.12, line_width=0,
-                      annotation_text="Pandemia", annotation_position="top left")
-        fig.update_layout(title="Internações x letalidade hospitalar (Brasil)",
-                          yaxis=dict(title="por 100 mil hab."),
-                          yaxis2=dict(title="%", overlaying="y", side="right", showgrid=False, tickformat=".1f"),
-                          hovermode="x unified", legend=dict(orientation="h"))
-        st.plotly_chart(fig, width="stretch")
+MIN_CELULA = 10
+CONTAGEM = {"pct_sem_consulta": "sem_consulta", "pct_sem_cardio": "sem_cardio", "pct_reint_ic": "reint_ic"}
 
-    reg_ano = regioes[regioes.ano == ano].sort_values("taxa_obitos_padronizada")
+
+def proteger(t: pd.DataFrame, indicador: str) -> pd.DataFrame:
+    """Evita revelar grupos de 1–9 pessoas por subtração (ex.: 99,5% de 400 = 2 pessoas).
+    Nesses casos mostra só o limite (≥ ou ≤) e posiciona a barra nele."""
+    t = t.copy()
+    t["texto"] = [f"{br(v)}%" for v in t[indicador]]
+    t["protegido"] = False
+    flag = f"prot_{indicador}"
+    if flag in t:  # tabela já protegida por scripts/preparar_publicacao.py
+        f = t[flag].astype(str).str.lower().eq("true")
+        t["protegido"] = f
+        t.loc[f, "texto"] = [("≥ " if v >= 50 else "≤ ") + f"{br(v)}%" for v in t.loc[f, indicador]]
+        return t
+    cont = CONTAGEM.get(indicador)
+    if cont not in t:
+        return t
+    n, k = t["pessoas"], t[cont]
+    resto = n - k
+    m = MIN_CELULA - 1
+    alto = resto.between(1, m)  # poucos do "outro lado"
+    baixo = k.between(1, m)  # poucos no próprio grupo
+    lim_alto = np.floor(1000 * (n - m) / n) / 10
+    lim_baixo = np.ceil(1000 * m / n) / 10
+    t.loc[alto, indicador] = lim_alto[alto]
+    t.loc[alto, "texto"] = [f"≥ {br(v)}%" for v in lim_alto[alto]]
+    t.loc[baixo, indicador] = lim_baixo[baixo]
+    t.loc[baixo, "texto"] = [f"≤ {br(v)}%" for v in lim_baixo[baixo]]
+    t["protegido"] = alto | baixo
+    return t
+
+
+def tabela_br(df: pd.DataFrame, casas: dict) -> pd.DataFrame:
+    """Formata números com vírgula decimal para exibição em tabela."""
+    df = df.copy()
+    for c, k in casas.items():
+        if c in df:
+            df[c] = [br(v, k) if pd.notna(v) else "—" for v in df[c]]
+    return df
+
+
+def posicoes_rotulos(x, y) -> list:
+    """Escolhe, para cada bolha, o lado do rótulo mais longe dos vizinhos (evita sobreposição)."""
+    x = np.asarray(x, float)
+    y = np.asarray(y, float)
+    xs = (x - x.min()) / ((x.max() - x.min()) or 1)
+    ys = (y - y.min()) / ((y.max() - y.min()) or 1)
+    opcoes = {"top center": (0, 0.05), "bottom center": (0, -0.05),
+              "middle right": (0.05, 0), "middle left": (-0.05, 0)}
+    ocupados = list(zip(xs, ys))
+    escolha = []
+    for i in range(len(xs)):
+        melhor, dist = "top center", -1
+        for nome, (dx, dy) in opcoes.items():
+            px_, py_ = xs[i] + dx, ys[i] + dy
+            d = min((((px_ - a) ** 2 + (py_ - b) ** 2) ** 0.5 for j, (a, b) in enumerate(ocupados)
+                     if j != i), default=1)
+            if d > dist:
+                melhor, dist = nome, d
+        escolha.append(melhor)
+        dx, dy = opcoes[melhor]
+        ocupados.append((xs[i] + dx, ys[i] + dy))
+    return escolha
+
+
+PADRAO = re.compile(r"([\d.]+)\s*\(([\d.]+)[–-]([\d.]+)\)")
+
+
+def rr_texto(texto):
+    m = PADRAO.search(str(texto))
+    return tuple(float(x) for x in m.groups()) if m else None
+
+
+rr_cons = linha(modelos, "analise", "Primário: consulta x nenhuma")
+rr_cardio = linha(modelos, "analise", "Sens.: só cardiologista (exploratório)")
+hr_cons = linha(sobre_mod, "analise", "Tempo até 1ª reinternação IC: consulta")
+hr_cardio = linha(sobre_mod, "analise", "Tempo até 1ª reinternação IC: cardiologista (exploratório)")
+par_cardio = None
+if not par_rr.empty:
+    s_ = par_rr[(par_rr["exposicao"] == "Cardiologista") & par_rr["analise"].str.startswith("Pareado (")]
+    par_cardio = None if s_.empty else s_.iloc[0]
+
+# Faixa do cardiologista na coorte corrigida: regressão + pareamento (1:1 em 5 sementes e 1:2)
+faixa = [float(rr_cardio["rr"])] if rr_cardio is not None else []
+if not par_rob.empty:
+    faixa += par_rob.loc[par_rob["exposicao"] == "Cardiologista", "rr"].dropna().tolist()
+faixa_txt = f"{br(min(faixa), 2)}–{br(max(faixa), 2)}" if faixa else "—"
+
+brasil = tempo[tempo["grupo"] == "Brasil (coorte)"] if not tempo.empty else pd.DataFrame()
+t_cons = linha(brasil, "tipo", "Consulta especializada")
+t_card = linha(brasil, "tipo", "Cardiologista")
+
+tele_pct = None
+if not tele.empty:
+    v = dict(zip(tele["indicador"], tele["valor"]))
+    if v.get("registros_consulta_12m") and pd.notna(v.get("registros_teleconsulta_12m")):
+        tele_pct = 100 * v["registros_teleconsulta_12m"] / v["registros_consulta_12m"]
+
+risco_sem_cardio = None
+if not m_dec.empty:
+    top = m_dec[m_dec["decil"] >= 9]
+    risco_sem_cardio = (top["sem_cardio"] * top["pessoas"]).sum() / top["pessoas"].sum()
+
+reg = ler("lacuna_por_regiao.csv")
+reg = reg[reg["pessoas"] >= 30].dropna(subset=["pct_sem_consulta"]) if not reg.empty else reg
+reg_min = reg.loc[reg["pct_sem_consulta"].idxmin()] if not reg.empty else None
+reg_max = reg.loc[reg["pct_sem_consulta"].idxmax()] if not reg.empty else None
+
+rho_oferta, n_uf_oferta, p_oferta = None, 0, None
+correl = ler("oferta_correlacao.csv")  # calculada com valores exatos antes da proteção
+if not correl.empty:
+    rho_oferta, p_oferta, n_uf_oferta = (float(correl["rho"].iloc[0]), float(correl["p"].iloc[0]),
+                                         int(correl["ufs"].iloc[0]))
+elif not oferta.empty and not lac_uf.empty:
+    _d = oferta.merge(lac_uf.rename(columns={"uf_residencia": "uf"})[["uf", "pessoas", "pct_sem_cardio"]],
+                      on="uf")
+    _d = _d[_d["pessoas"] >= 30].dropna(subset=["pct_sem_cardio"])
+    if len(_d) >= 5:
+        rho_oferta = _d[["cardiologistas_sus_100mil", "pct_sem_cardio"]].corr(method="spearman").iloc[0, 1]
+        n_uf_oferta = len(_d)
+
+
+def forest(linhas, titulo, altura=None):
+    """linhas: lista de (grupo, rótulo, rr, li, ls, destaque)."""
+    f = pd.DataFrame(linhas, columns=["grupo", "rotulo", "rr", "li", "ls", "dest"]).dropna(subset=["rr"])
+    f = f.iloc[::-1].reset_index(drop=True)
+    f["y"] = f["grupo"] + " · " + f["rotulo"]
     fig = go.Figure()
-    fig.add_bar(y=reg_ano["local"], x=reg_ano["taxa_obitos_bruta"], name="Bruta", orientation="h")
-    fig.add_bar(y=reg_ano["local"], x=reg_ano["taxa_obitos_padronizada"], name="Padronizada", orientation="h")
-    fig.update_layout(title=f"Regiões em {ano}: a padronização por idade muda o ranking",
-                      barmode="group", xaxis_title="óbitos por 100 mil hab.", legend=dict(orientation="h"))
-    st.plotly_chart(fig, width="stretch")
+    fig.add_vrect(x0=0.5, x1=1, fillcolor="#E9F7F1", opacity=0.6, line_width=0, layer="below")
+    fig.add_trace(go.Scatter(
+        x=f["rr"], y=f["rotulo"], mode="markers",
+        marker=dict(size=[18 if d else 13 for d in f["dest"]], color=[CORAL if d else NAVY for d in f["dest"]],
+                    symbol=["square" if d else "circle" for d in f["dest"]]),
+        error_x=dict(type="data", symmetric=False, array=f["ls"] - f["rr"], arrayminus=f["rr"] - f["li"],
+                     thickness=3, width=7, color=NAVY),
+        customdata=np.stack([f["li"], f["ls"], f["grupo"]], axis=1),
+        hovertemplate="<b>%{y}</b><br>%{customdata[2]}<br>RR %{x:.2f} "
+                      "(%{customdata[0]:.2f}–%{customdata[1]:.2f})<extra></extra>"))
+    for _, r in f.iterrows():
+        fig.add_annotation(x=1.01, y=r["rotulo"], xref="paper", text=f"{br(r['rr'], 2)} ({br(r['li'], 2)}–{br(r['ls'], 2)})",
+                           showarrow=False, xanchor="left", font=dict(size=13, color=CORAL if r["dest"] else NAVY))
+    fig.add_vline(x=1, line_dash="dash", line_color=CINZA)
+    layout(fig, altura or 70 + 46 * len(f), title=titulo, showlegend=False)
+    fig.update_xaxes(type="log", range=[np.log10(0.5), np.log10(1.8)], tickvals=[0.6, 0.8, 1, 1.2, 1.5],
+                     ticktext=["0,6", "0,8", "1", "1,2", "1,5"], title="← menos reinternação | mais reinternação →")
+    fig.update_layout(margin=dict(l=20, r=170, t=50, b=20))
+    return fig
 
-# ----------------------------------------------------------------------------- mapa
-with aba_mapa:
-    dados_ano = ufs[ufs.ano == ano].copy()
-    dados_ano["cod"] = dados_ano["local"].map(UF_COD)
-    dados_ano["regiao"] = dados_ano["local"].map(REGIAO)
-    c1, c2 = st.columns([3, 2])
-    with c1:
-        geo = carregar_geojson()
-        if geo:
-            fig = px.choropleth(dados_ano, geojson=geo, locations="cod", featureidkey="properties.codarea",
-                                color=ind, hover_name="local", color_continuous_scale="Reds",
-                                labels={ind: rotulo})
-            fig.update_geos(fitbounds="locations", visible=False)
-            fig.update_layout(title=f"{rotulo} — {ano}", margin=dict(l=0, r=0, t=40, b=0), height=560)
-            st.plotly_chart(fig, width="stretch")
-        else:
-            st.info("Sem acesso à malha do IBGE agora (internet). Mostrando só o ranking.")
-    with c2:
-        rank = dados_ano.sort_values(ind, ascending=True)
-        media = br[ind].get(ano)
-        fig = px.bar(rank, x=ind, y="local", orientation="h", labels={ind: rotulo, "local": ""},
-                     color="regiao", height=600)
-        fig.update_yaxes(categoryorder="array", categoryarray=rank["local"].tolist())
-        if pd.notna(media):
-            fig.add_vline(x=media, line_dash="dash", annotation_text="Brasil")
-        fig.update_layout(title=f"Ranking das UFs — {ano}")
-        st.plotly_chart(fig, width="stretch")
 
-    ini = ufs[ufs.ano == ano_base][["local", ind]].rename(columns={ind: "inicio"})
-    fim = ufs[ufs.ano == ano][["local", ind]].rename(columns={ind: "fim"})
-    var = ini.merge(fim, on="local")
-    var["variacao_pct"] = 100 * (var["fim"] / var["inicio"] - 1)
-    var = var.sort_values("variacao_pct")
-    fig = px.bar(var, x="local", y="variacao_pct", color="variacao_pct", color_continuous_scale="RdBu_r",
-                 color_continuous_midpoint=0, labels={"variacao_pct": "variação %", "local": ""})
-    fig.update_layout(title=f"Variação de {ano_base} para {ano} — {rotulo}", coloraxis_showscale=False)
-    st.plotly_chart(fig, width="stretch")
+# ----------------------------------------------------------------------------
+# Barra lateral
+# ----------------------------------------------------------------------------
+with st.sidebar:
+    st.markdown("### 🫀 CardioRadar")
+    st.markdown("Painel do time **DataPulse** — Study-a-thon RWE Brasil 2026 (Dasa).")
+    st.markdown("**Pergunta (PICOT):** em adultos com alta da 1ª internação por IC, quantos têm consulta "
+                "especializada registrada em 3 meses e ela se associa a menos reinternação por IC em 6 meses?")
+    st.markdown("**Equipe:** " + EQUIPE.replace(" · ", ", "))
+    st.markdown("---")
+    st.markdown("**Como navegar**\n\n"
+                "1. *Visão geral*: a mensagem em 1 minuto\n"
+                "2. *Lacuna* e *Oferta*: quem fica sem acompanhamento e onde\n"
+                "3. *Associação*: a consulta se associa a menos reinternação?\n"
+                "4. *Seleção da coorte*: quem está na base\n"
+                "5. *Planejamento*: dimensionar a resposta")
+    st.markdown("---")
+    st.caption("Dados: Nexus Cardiometabólico (Precision Data), SIH público, CNES e IBGE. Somente resultados "
+               "agregados; grupos com menos de 10 pessoas suprimidos.")
 
-# ----------------------------------------------------------------------------- séries
-with aba_series:
-    modo = st.radio("Comparar", ["Regiões", "UFs"], horizontal=True)
-    if modo == "Regiões":
-        serie = pd.concat([regioes, base[base.nivel == "Brasil"]])
+# ----------------------------------------------------------------------------
+# Cabeçalho
+# ----------------------------------------------------------------------------
+onda = "".join(f'<span style="height:{h}px"></span>' for h in
+               [10, 18, 26, 14, 30, 22, 12, 34, 20, 16, 28, 38, 18, 24, 12, 30, 20, 14, 26, 10])
+st.markdown(f"""
+<div class="banner">
+  <div class="tag">STUDY-A-THON 2026 · TIME DATAPULSE</div>
+  <h1>CardioRadar</h1>
+  <div class="sub">A lacuna de acompanhamento após a 1ª internação por insuficiência cardíaca no SUS
+  — coorte Nexus, 2022–2025.</div>
+  <div class="autores">{EQUIPE}</div>
+  <div class="onda">{onda}</div>
+</div>""", unsafe_allow_html=True)
+
+abas = st.tabs(["📌 Visão geral", "📡 Lacuna", "🏥 Oferta × lacuna", "🔬 Associação",
+                "🧭 Seleção da coorte", "🗓️ Planejamento", "🤖 Análises avançadas", "⚠️ Método"])
+
+# ----------------------------------------------------------------------------
+# 1. Visão geral
+# ----------------------------------------------------------------------------
+with abas[0]:
+    c = st.columns(4)
+    kpi(c[0], br(N, 0), "pessoas na coorte", "1ª internação por IC, alta com vida, jul/22–mar/25")
+    kpi(c[1], f"{br(pct_sem_consulta)}%", "sem consulta especializada",
+        "nos 3 meses completos após o mês da alta", destaque=True)
+    if t_cons is not None:
+        kpi(c[2], f"{br(t_cons['ate_1m_pct'])}%", "vistos no mês seguinte à alta",
+            f"cardiologista: {br(t_card['ate_1m_pct'])}% · diretriz: 7–14 dias" if t_card is not None else "")
+    kpi(c[3], f"{br(pct_sem_cardio)}%", "sem consulta com cardiologista", "mesma janela de 3 meses")
+
+    um_em = round(t_cons["ate_1m_pct"] / 10) if t_cons is not None else 1
+    st.markdown(f"""<div class="mensagem"><div class="icone">!</div><div>
+        <div class="titulo">MENSAGEM PRINCIPAL</div>
+        <div class="texto">{round(pct_sem_consulta / 10):.0f} em cada 10 pessoas ficam sem consulta especializada
+        registrada nos 3 meses após a 1ª alta por IC, e só {um_em} em 10 é vista no mês seguinte.</div>
+        </div></div>""", unsafe_allow_html=True)
+
+    col_a, col_b = st.columns([1.05, 1])
+    with col_a:
+        st.markdown("#### De cada 100 pessoas que tiveram alta")
+        n_card = round(pct_cardio)
+        n_outra = round(pct_outra_esp)
+        n_sem = 100 - n_card - n_outra
+        cats = (["Sem consulta registrada"] * n_sem + ["Outra especialidade"] * n_outra
+                + ["Com cardiologista"] * n_card)
+        cor_cat = {"Sem consulta registrada": CORAL, "Outra especialidade": AZUL, "Com cardiologista": NAVY}
+        w = pd.DataFrame({"x": [i % 10 for i in range(100)], "y": [9 - i // 10 for i in range(100)],
+                          "cat": cats})
+        fig = go.Figure()
+        for cat, cor in cor_cat.items():
+            s = w[w["cat"] == cat]
+            fig.add_trace(go.Scatter(x=s["x"], y=s["y"], mode="markers", name=f"{cat} ({len(s)})",
+                                     marker=dict(symbol="square", size=26, color=cor),
+                                     hovertemplate=f"{cat}: {len(s)} de 100<extra></extra>"))
+        layout(fig, 430)
+        fig.update_xaxes(visible=False, range=[-0.6, 9.6])
+        fig.update_yaxes(visible=False, range=[-0.6, 9.6], scaleanchor="x")
+        fig.update_layout(legend=dict(orientation="h", y=-0.05, x=0))
+        st.plotly_chart(fig, config=CONFIG)
+        st.caption("Consulta médica especializada registrada (SIA) nos 3 meses-calendário após o mês da "
+                   "alta. Ausência de registro não comprova ausência de cuidado.")
+    with col_b:
+        st.markdown("#### Principais achados")
+        a2 = (f"só {br(t_cons['ate_1m_pct'])}% são vistos no mês seguinte à alta (cardiologista "
+              f"{br(t_card['ate_1m_pct'])}%); em 12 meses, {br(t_cons['ate_12m_pct'])}% e "
+              f"{br(t_card['ate_12m_pct'])}%.") if t_cons is not None and t_card is not None else ""
+        a3 = (f"de {br(reg_min['pct_sem_consulta'])}% ({reg_min['regiao']}) a "
+              f"{br(reg_max['pct_sem_consulta'])}% ({reg_max['regiao']}) sem consulta")
+        if rho_oferta is not None:
+            a3 += (f"; onde há mais cardiologistas no SUS, menos pessoas ficam sem cardiologista "
+                   f"(ρ = {br(rho_oferta, 2)}, {n_uf_oferta} UFs).")
+        a4 = f"só {br(tele_pct)}% das consultas após a alta." if tele_pct is not None else ""
+        a5 = (f"entre os 20% de maior risco previsto, {br(risco_sem_cardio, 0)}% ficaram sem cardiologista."
+              if risco_sem_cardio is not None else "")
+        st.markdown(f"""<div class="cartao">
+<div class="achado"><div class="num c">1</div><div><b>Grande lacuna:</b> {br(pct_sem_consulta)}% sem consulta
+especializada e {br(pct_sem_cardio)}% sem cardiologista nos 3 meses após a alta.</div></div>
+<div class="achado"><div class="num c">2</div><div><b>Longe dos 7–14 dias da diretriz:</b> {a2}</div></div>
+<div class="achado"><div class="num">3</div><div><b>Desigual entre regiões:</b> {a3}</div></div>
+<div class="achado"><div class="num">4</div><div><b>Teleconsulta quase não é usada:</b> {a4}</div></div>
+<div class="achado"><div class="num">5</div><div><b>O acompanhamento não segue o risco:</b> {a5}</div></div>
+<div class="achado"><div class="num">6</div><div><b>Reinternação:</b> consulta em geral RR {fmt(rr_cons)};
+cardiologista consistente em direção ({faixa_txt} na coorte corrigida), mas impreciso.
+<span class="pill exp">exploratório</span></div></div>
+<div style="font-size:.8rem;color:#5B6B7F;margin-top:8px">RR &lt; 1 = menos reinternação.
+Associação, não causalidade.</div></div>""", unsafe_allow_html=True)
+        st.markdown(f"""<div class="cartao" style="border-left:5px solid {CORAL}"><h4>Implicação para o SUS</h4>
+A 1ª alta por IC é uma janela perdida. Proposta: reavaliação garantida em até 14 dias, priorizada por risco,
+com teleconsulta onde faltam cardiologistas ou a fila passa do limite — e este painel como indicador de
+acompanhamento.</div>""", unsafe_allow_html=True)
+
+# ----------------------------------------------------------------------------
+# 2. Lacuna
+# ----------------------------------------------------------------------------
+GRUPOS = {
+    "UF de residência": ("lacuna_por_uf_residencia.csv", "uf_residencia"),
+    "Região": ("lacuna_por_regiao.csv", "regiao"),
+    "Sexo": ("lacuna_por_sexo.csv", "sexo"),
+    "Faixa etária": ("lacuna_por_faixa_etaria.csv", "faixa_etaria"),
+}
+INDICADORES = {
+    "pct_sem_consulta": "% sem consulta especializada",
+    "pct_sem_cardio": "% sem consulta com cardiologista",
+    "pct_reint_ic": "% reinternação por IC em 6 meses",
+}
+REF = {"pct_sem_consulta": pct_sem_consulta, "pct_sem_cardio": pct_sem_cardio, "pct_reint_ic": pct_reint6}
+with abas[1]:
+    st.markdown("#### Quanto tempo até a 1ª consulta após a alta?")
+    if not tempo.empty:
+        c1, c2 = st.columns([1.3, 1])
+        with c1:
+            meses = [1, 3, 6, 12]
+            fig = go.Figure()
+            fig.add_vrect(x0=0.4, x1=1.4, fillcolor="#E3EAF2", opacity=0.7, line_width=0, layer="below",
+                          annotation_text="Diretriz 2026: 7–14 dias", annotation_position="top left",
+                          annotation_font=dict(size=12, color="#5B6B7F"))
+            for tipo, cor, pos in [("Consulta especializada", CORAL, "top center"), ("Cardiologista", NAVY, "bottom center")]:
+                r = linha(brasil, "tipo", tipo)
+                if r is None:
+                    continue
+                y = [r[f"ate_{m}m_pct"] for m in meses]
+                fig.add_trace(go.Scatter(x=meses, y=y, mode="lines+markers+text", name=tipo,
+                                         line=dict(color=cor, width=4), marker=dict(size=10),
+                                         text=[f"{br(v)}%" for v in y], textposition=pos, cliponaxis=False,
+                                         hovertemplate="Até %{x} meses: %{y:.1f}%<extra></extra>"))
+            layout(fig, 430, title="Proporção acumulada com a 1ª consulta após a alta")
+            fig.update_xaxes(title="Meses após o mês da alta", tickvals=meses, range=[0.4, 12.6])
+            fig.update_yaxes(title="%", range=[0, 50])
+            st.plotly_chart(fig, config=CONFIG)
+        with c2:
+            tipo_r = st.radio("Por região", ["Cardiologista", "Consulta especializada"], horizontal=True)
+            jan = {"1 mês": 1, "3 meses": 3, "6 meses": 6, "12 meses": 12}[st.select_slider("Em até", options=["1 mês", "3 meses", "6 meses", "12 meses"], value="3 meses")]
+            rr_ = tempo[(tempo["grupo"] != "Brasil (coorte)") & (tempo["tipo"] == tipo_r)
+                        & (tempo["pessoas"] >= 30)].sort_values(f"ate_{jan}m_pct")
+            fig = go.Figure(go.Bar(x=rr_[f"ate_{jan}m_pct"], y=rr_["grupo"], orientation="h",
+                                   marker_color=NAVY if tipo_r == "Cardiologista" else CORAL,
+                                   text=[f"{br(v)}%" for v in rr_[f"ate_{jan}m_pct"]], textposition="outside",
+                                   customdata=rr_[["pessoas"]],
+                                   hovertemplate="%{y}: %{x:.1f}%<br>%{customdata[0]:,} pessoas<extra></extra>"))
+            fig.update_traces(cliponaxis=False)
+            layout(fig, 360, title=f"{tipo_r} em até {jan} {'mês' if jan == 1 else 'meses'}", showlegend=False)
+            fig.update_xaxes(range=[0, rr_[f"ate_{jan}m_pct"].max() * 1.3 if len(rr_) else 10], title="%")
+            st.plotly_chart(fig, config=CONFIG)
+        leia("as datas ambulatoriais do SUS são mensais: \"1 mês\" é o mês seguinte ao da alta, o mais perto "
+             "possível dos 7–14 dias recomendados. Altas até dez/2024 (12 meses de dados). Quem morreu fora do "
+             "hospital conta como sem consulta.")
+
+    st.markdown("#### Como a lacuna varia entre grupos?")
+    c1, c2 = st.columns(2)
+    escolha = c1.selectbox("Recortar por", list(GRUPOS))
+    indicador = c2.selectbox("Indicador", list(INDICADORES), format_func=INDICADORES.get)
+    arquivo, col = GRUPOS[escolha]
+    t = ler(arquivo).dropna(subset=[indicador])
+    t = t[t["pessoas"] >= 30]
+    t = proteger(t, indicador).sort_values(indicador, ascending=True)
+    t["rotulo"] = [f"{g} (n={br(n, 0)})" for g, n in zip(t[col], t["pessoas"])]
+    gj = geojson_uf() if escolha == "UF de residência" else None
+    if gj:
+        cm, cb = st.columns([1.2, 1])
+        with cm:
+            escala = [[0, "#FDE7E2"], [0.5, CORAL], [1, "#8E1F0F"]]
+            todos = [f["properties"]["sigla"] for f in gj["features"]]
+            fig = go.Figure()
+            fig.add_trace(go.Choropleth(
+                geojson=gj, locations=todos, z=[0] * len(todos), featureidkey="properties.sigla",
+                colorscale=[[0, "#E3EAF2"], [1, "#E3EAF2"]], showscale=False, hoverinfo="skip",
+                marker_line_color="white", marker_line_width=1))
+            fig.add_trace(go.Choropleth(
+                geojson=gj, locations=t[col], z=t[indicador], featureidkey="properties.sigla",
+                colorscale=escala, marker_line_color="white", marker_line_width=1,
+                colorbar=dict(title="%", thickness=12, len=0.7, x=0.9), customdata=t[["pessoas", "texto"]],
+                hovertemplate="%{location}: %{customdata[1]}<br>%{customdata[0]:,} pessoas<extra></extra>"))
+            fig.update_geos(fitbounds="geojson", visible=False, bgcolor="white")
+            fig.update_layout(dragmode=False)
+            layout(fig, 520, title=INDICADORES[indicador])
+            fig.update_layout(margin=dict(l=0, r=0, t=40, b=0))
+            st.plotly_chart(fig, config=CONFIG)
+            st.caption("Cinza: menos de 30 pessoas na coorte. A cobertura da Nexus varia de ~1% a 12% das "
+                       "internações por IC entre os estados (aba Seleção da coorte).")
+        alvo = cb
     else:
-        opcoes = sorted(ufs["local"].unique())
-        padrao = [u for u in ["CE", "SP", "AL", "DF"] if u in opcoes] or opcoes[:3]
-        escolha = st.multiselect("UFs", opcoes, default=padrao)
-        serie = pd.concat([ufs[ufs["local"].isin(escolha)], base[base.nivel == "Brasil"]])
-    fig = px.line(serie.sort_values("ano"), x="ano", y=ind, color="local", markers=True,
-                  labels={ind: rotulo, "ano": "", "local": ""})
-    fig.add_vrect(x0=2019.5, x1=2021.5, fillcolor="gray", opacity=0.12, line_width=0)
-    fig.update_layout(title=rotulo, hovermode="x unified", height=520)
-    st.plotly_chart(fig, width="stretch")
+        alvo = st.container()
+    with alvo:
+        fig = go.Figure(go.Bar(x=t[indicador], y=t["rotulo"], orientation="h",
+                               marker=dict(color=t[indicador], colorscale=["#FDE7E2", CORAL, "#8E1F0F"],
+                                           pattern=dict(shape=["/" if p else "" for p in t["protegido"]],
+                                                        fgcolor="white", size=6)),
+                               text=t["texto"], textposition="outside", customdata=t[["texto"]],
+                               hovertemplate="%{y}: %{customdata[0]}<extra></extra>"))
+        fig.add_vline(x=REF[indicador], line_dash="dash", line_color=NAVY,
+                      annotation_text=f"Total {br(REF[indicador])}%", annotation_position="bottom right",
+                      annotation_font=dict(size=12, color=NAVY))
+        fig.update_traces(cliponaxis=False)
+        layout(fig, max(520 if gj else 420, 24 * len(t) + 90), title=INDICADORES[indicador], showlegend=False)
+        fig.update_layout(margin=dict(l=20, r=70, t=40, b=20))
+        fig.update_xaxes(range=[0, t[indicador].max() * 1.15], title="%")
+        st.plotly_chart(fig, config=CONFIG)
+    leia("a linha tracejada é o total da coorte; n = pessoas no grupo. Grupos com menos de 30 pessoas não são "
+         "exibidos. Barras listradas (\"≥\" ou \"≤\") mostram só o limite: o valor exato revelaria um grupo de "
+         "menos de 10 pessoas.")
 
-# ----------------------------------------------------------------------------- grupos de CID
-with aba_cid:
-    nivel_cid = df[(df.nivel == "Brasil") & (df.sexo == sexo) & (df.grupo_cid != TODAS)]
+    if tele_pct is not None:
+        st.markdown("#### A teleconsulta está sendo usada?")
+        c1, c2 = st.columns([1, 1.4])
+        v = dict(zip(tele["indicador"], tele["valor"]))
+        kpi(c1, f"{br(tele_pct)}%", "das consultas após a alta foram teleconsulta",
+            f"{br(v.get('registros_teleconsulta_12m', 0), 0)} de {br(v.get('registros_consulta_12m', 0), 0)} "
+            "registros em 12 meses (SIGTAP 0301010307)", destaque=True)
+        with c2:
+            if not tele_ano.empty:
+                ta = tele_ano.dropna(subset=["pct_tele"])
+                fig = go.Figure(go.Bar(x=ta["ano"].astype(int).astype(str), y=ta["pct_tele"], marker_color=AZUL,
+                                       text=[f"{br(x, 2)}%" for x in ta["pct_tele"]], textposition="outside"))
+                fig.update_traces(cliponaxis=False)
+                layout(fig, 300, title="% de teleconsulta entre as consultas especializadas (toda a base)",
+                       showlegend=False)
+                fig.update_yaxes(range=[0, max(ta["pct_tele"].max() * 1.4, 1)], title="%")
+                st.plotly_chart(fig, config=CONFIG)
+    st.caption("Diferenças podem refletir acesso, necessidade clínica, forma de registro (consultas em BPA "
+               "consolidado não aparecem) e cobertura da base — não são ranking de qualidade do cuidado.")
+
+# ----------------------------------------------------------------------------
+# 3. Oferta × lacuna
+# ----------------------------------------------------------------------------
+with abas[2]:
+    st.markdown("#### Faltam cardiologistas ou falta encaminhamento?")
+    if oferta.empty:
+        st.info("Rode scripts/cardiologistas_uf.py para gerar esta análise.")
+    else:
+        lu = lac_uf.rename(columns={"uf_residencia": "uf"})
+        d = oferta.merge(lu[["uf", "pessoas", "sem_cardio", "pct_sem_cardio", "pct_sem_consulta"]], on="uf")
+        d = d[d["pessoas"] >= 30].dropna(subset=["pct_sem_cardio"])
+        d["pct_real"] = d["pct_sem_cardio"]  # correlação usa o valor exato; o gráfico, o protegido
+        d = proteger(d, "pct_sem_cardio")
+        d["pos"] = posicoes_rotulos(d["cardiologistas_sus_100mil"], d["pct_sem_cardio"])
+        mx, my = d["cardiologistas_sus_100mil"].median(), d["pct_sem_cardio"].median()
+        cores_reg = {"Norte": AZUL, "Nordeste": CORAL, "Sudeste": NAVY, "Sul": VERDE,
+                     "Centro-Oeste": "#B9770E"}
+        pmax = d["pessoas"].max()
+        d["tam"] = 12 + 26 * (d["pessoas"] / pmax) ** 0.5
+        fig = go.Figure()
+        for rg, sub in d.groupby("regiao"):
+            fig.add_trace(go.Scatter(
+                x=sub["cardiologistas_sus_100mil"], y=sub["pct_sem_cardio"], mode="markers+text",
+                name=rg, text=sub["uf"], textposition=list(sub["pos"]),
+                textfont=dict(color=NAVY, size=13, family="Inter, Segoe UI, sans-serif"),
+                marker=dict(size=sub["tam"], color=cores_reg.get(rg, CINZA), opacity=0.8,
+                            symbol=["circle-open" if p else "circle" for p in sub["protegido"]],
+                            line=dict(color=[cores_reg.get(rg, CINZA) if p else "white" for p in sub["protegido"]],
+                                      width=[3 if p else 1.5 for p in sub["protegido"]])),
+                customdata=sub[["pessoas", "texto"]], cliponaxis=False,
+                hovertemplate="<b>%{text}</b><br>%{x:.1f} cardiologistas SUS/100 mil<br>"
+                              "%{customdata[1]} sem cardiologista<br>%{customdata[0]:,} pessoas<extra></extra>"))
+        fig.update_xaxes(title="Cardiologistas atendendo SUS por 100 mil hab.")
+        fig.update_yaxes(title="% sem consulta com cardiologista")
+        fig.add_vline(x=mx, line_dash="dot", line_color=CINZA)
+        fig.add_hline(y=my, line_dash="dot", line_color=CINZA)
+        xmin, xmax = d["cardiologistas_sus_100mil"].min(), d["cardiologistas_sus_100mil"].max()
+        ymin, ymax = d["pct_sem_cardio"].min(), d["pct_sem_cardio"].max()
+        px_, py_ = (xmax - xmin) * 0.15 or 1, (ymax - ymin) * 0.2 or 2
+        xr = [xmin - px_, xmax + px_]
+        yr = [ymin - py_, min(103, ymax + py_)]
+        for x, y, txt, anc, va in [(0, 1.01, "↖ Pouca oferta, lacuna alta", "left", "bottom"),
+                                   (1, 1.01, "Boa oferta, lacuna alta → encaminhamento? ↗", "right", "bottom"),
+                                   (0, 0.01, "↙ Pouca oferta, lacuna menor", "left", "bottom"),
+                                   (1, 0.01, "Boa oferta, lacuna menor ↘", "right", "bottom")]:
+            fig.add_annotation(x=x, y=y, xref="paper", yref="paper", text=txt, showarrow=False, xanchor=anc,
+                               yanchor=va, font=dict(size=12, color="#5B6B7F"))
+        layout(fig, 600)
+        fig.update_layout(margin=dict(l=20, r=20, t=50, b=20))
+        fig.update_xaxes(range=xr)
+        fig.update_yaxes(range=yr)
+        st.plotly_chart(fig, config=CONFIG)
+        if rho_oferta is not None:
+            from scipy.stats import spearmanr  # noqa: E402
+            p = p_oferta if p_oferta is not None else \
+                spearmanr(d["cardiologistas_sus_100mil"], d["pct_real"]).pvalue
+            st.markdown(f'<div class="cartao"><b>Correlação de Spearman: ρ = {br(rho_oferta, 2)} '
+                        f'(p = {br(p, 3)}, {n_uf_oferta} UFs com ≥30 pessoas)</b> — onde há mais cardiologistas '
+                        f'no SUS por habitante, menos pessoas ficam sem cardiologista. Mas há estados com boa '
+                        f'oferta e lacuna alta (ex.: DF), sugerindo que a organização do encaminhamento '
+                        f'pós-alta e a forma de registro também importam.</div>', unsafe_allow_html=True)
+        leia("cada bolha é um estado (tamanho = pessoas na coorte; passe o mouse para ver os valores). Bolha "
+             "vazada = posição no limite mínimo, porque o valor exato revelaria menos de 10 pessoas com cardiologista. As linhas pontilhadas são as medianas "
+             "e dividem o gráfico em quatro situações.")
+        st.caption(f"Análise ecológica por UF: gera hipótese, não vale para o paciente individual. CNES "
+                   f"Profissionais (CBO 225120, vínculo SUS), competência {oferta['competencia'].iloc[0]}; "
+                   "população IBGE Censo 2022.")
+
+# ----------------------------------------------------------------------------
+# 4. Associação
+# ----------------------------------------------------------------------------
+with abas[3]:
+    st.markdown("#### A consulta após a alta está associada a menos reinternação por IC em 6 meses?")
+    st.markdown('<div class="cartao"><b>P</b> adultos com alta da 1ª internação por IC · '
+                '<b>I</b> consulta especializada nos 3 meses após o mês da alta · '
+                '<b>C</b> nenhuma consulta registrada · <b>O</b> nova internação com CID principal I50 · '
+                '<b>T</b> 6 meses após o marco (landmark)</div>', unsafe_allow_html=True)
+    expo = st.radio("Exposição", ["Cardiologista", "Consulta especializada"], horizontal=True)
+    col_rr = "RR_cardio_1a" if expo == "Cardiologista" else "RR_consulta"
+    nomes_v = {"V0": "Coorte original (sem correção)", "V1 ": "Principal: entrada na base antes da internação",
+               "V1b": "Entrada antes – versão ampla", "V2": "Sem histórico cardiometabólico pré-2022",
+               "S1": "Sem diálise", "S2": "Sem oncológicos", "S3": "Sem diálise e sem oncológicos"}
+    linhas = []
+    for _, r in sel_res.iterrows():
+        k = next((k for k in nomes_v if str(r["versao"]).startswith(k)), None)
+        v = rr_texto(r[col_rr]) if k else None
+        if v:
+            linhas.append(("Seleção da coorte", nomes_v[k], *v, k.strip() == "V1"))
+    if expo == "Cardiologista" and not y_outras.empty:
+        r = y_outras[y_outras["desfecho"] == "reint_ic_6m"]
+        if len(r):
+            r = r.iloc[0]
+            linhas.append(("Outros desenhos", "Cardiologista × outras especialidades",
+                           r["razao"], r["ic95_inf"], r["ic95_sup"], False))
+    pr = linha(par_rr[par_rr["exposicao"] == expo] if not par_rr.empty else par_rr, "analise",
+               "Pareado (só a exposição)")
+    if pr is not None:
+        linhas.append(("Outros desenhos", "Pareamento por escore de propensão (1:1)",
+                       pr["rr"], pr["ic95_inf"], pr["ic95_sup"], False))
+    if not par_rob.empty:
+        r2 = par_rob[(par_rob["exposicao"] == expo) & (par_rob["razao"] == "1:2")]
+        if len(r2):
+            r2 = r2.iloc[0]
+            linhas.append(("Outros desenhos", "Pareamento 1:2", r2["rr"], r2["ic95_inf"], r2["ic95_sup"], False))
+    if expo == "Cardiologista" and not y_did.empty:
+        r = y_did[y_did["desfecho"] == "Internações por IC"]
+        if len(r):
+            r = r.iloc[0]
+            linhas.append(("Outros desenhos", "Antes × depois, com grupo de comparação",
+                           r["razao_did"], r["ic95_inf"], r["ic95_sup"], False))
+    if not m_ep.empty:
+        alvo = "2ª ou mais: cardiologista" if expo == "Cardiologista" else "2ª ou mais: consulta especializada"
+        r = linha(m_ep, "analise", alvo)
+        if r is not None:
+            linhas.append(("Outros desenhos", "2ª internação ou seguintes", r["rr"], r["ic95_inf"],
+                           r["ic95_sup"], False))
+    st.plotly_chart(forest(linhas, f"{expo}: risco relativo de reinternação por IC em 6 meses (IC 95%)"),
+                    config=CONFIG)
+    if expo == "Cardiologista":
+        st.markdown(f'<div class="cartao"><b>Leitura:</b> na coorte corrigida, o sinal do cardiologista é '
+                    f'consistente em direção (<b>{faixa_txt}</b>, regressão e pareamento 1:1 em 5 sementes e '
+                    f'1:2), mas impreciso e sensível ao método. Pode ser maior em quem <i>inicia</i> o '
+                    f'acompanhamento após a alta — <b>hipótese</b> (intervalos sobrepostos, sem teste de '
+                    f'interação). Nas internações seguintes, não há sinal.</div>', unsafe_allow_html=True)
+    else:
+        st.markdown('<div class="cartao"><b>Leitura:</b> ter qualquer consulta especializada não se associou a '
+                    'menos reinternação em nenhum desenho.</div>', unsafe_allow_html=True)
+    leia("cada ponto é um risco relativo; a barra é o IC 95%. Se a barra cruza a linha tracejada (1), o "
+         "resultado é inconclusivo. O quadrado coral é a análise principal.")
+
+    with st.expander("Pareamento: equilíbrio (SMD), robustez e iniciar × manter"):
+        if (RES / "pareamento_smd.png").exists():
+            st.image(str(RES / "pareamento_smd.png"))
+        if not par_rob.empty:
+            st.markdown("**Robustez:** sementes e razão de pareamento (erro agrupado por conjunto pareado)")
+            st.dataframe(tabela_br(par_rob, {"rr": 2, "ic95_inf": 2, "ic95_sup": 2, "p": 3,
+                                             "expostos_pareados": 0, "controles": 0}).rename(columns={"exposicao": "Exposição", "razao": "Razão", "semente": "Semente",
+                                                 "rr": "RR", "ic95_inf": "IC95% inf", "ic95_sup": "IC95% sup",
+                                                 "p": "p", "expostos_pareados": "Expostos",
+                                                 "controles": "Controles"}), hide_index=True)
+        if not par_im.empty:
+            st.markdown("**Iniciar × manter o acompanhamento** (estratificado pelo uso nos 6 meses antes) — "
+                        "*hipótese, não confirmada*")
+            st.dataframe(tabela_br(par_im[["exposicao", "estrato", "expostos", "pct_dos_expostos", "rr",
+                                           "ic95_inf", "ic95_sup"]],
+                                   {"expostos": 0, "pct_dos_expostos": 1, "rr": 2, "ic95_inf": 2,
+                                    "ic95_sup": 2}).rename(columns={
+                "exposicao": "Exposição", "estrato": "Estrato", "expostos": "Expostos",
+                "pct_dos_expostos": "% dos expostos", "rr": "RR", "ic95_inf": "IC95% inf",
+                "ic95_sup": "IC95% sup"}), hide_index=True)
+        if not par_uf.empty:
+            st.markdown("**De que UFs vêm os pares (cardiologista)** — a que população o RR pareado se aplica")
+            st.dataframe(tabela_br(par_uf.head(10), {c: 1 for c in ["coorte_toda", "expostos_todos",
+                                                                    "nao_expostos_todos", "expostos_pareados",
+                                                                    "controles_pareados"]}
+                                   | {"pessoas_coorte": 0}).rename(columns={
+                "uf": "UF", "coorte_toda": "% coorte", "expostos_todos": "% expostos",
+                "nao_expostos_todos": "% não expostos", "expostos_pareados": "% expostos pareados",
+                "controles_pareados": "% controles pareados", "pessoas_coorte": "Pessoas"}), hide_index=True)
+        st.caption("Por que pareado ≠ regressão: a regressão estima um efeito médio na coorte toda, comparando "
+                   "com todos os não expostos; o pareamento estima o efeito em quem foi ao cardiologista (ATT), "
+                   "comparando com pessoas do mesmo perfil. Nenhum dos dois corrige confundimento não medido.")
+
+    with st.expander("Sobrevivência: tempo até a reinternação (Kaplan-Meier e Cox)"):
+        if not km.empty:
+            exp_opc = {"Consulta especializada": "consulta", "Cardiologista": "cardio"}
+            escolha_km = exp_opc[st.radio("Comparar", list(exp_opc), horizontal=True)]
+            sub = km[(km["exposicao"] == escolha_km) & (km["mes"] <= 30)]
+            fig = go.Figure()
+            for i, (grupo, g) in enumerate(sub.groupby("grupo", sort=False)):
+                fig.add_trace(go.Scatter(x=g["mes"], y=g["pct_sem_reinternacao"], mode="lines+markers",
+                                         line_shape="spline", name=grupo,
+                                         line=dict(color=NAVY if i == 0 else CORAL, width=4),
+                                         customdata=g[["em_risco"]],
+                                         hovertemplate="Mês %{x}: %{y:.1f}% sem reinternação"
+                                                       "<br>Em risco: %{customdata[0]:,}<extra></extra>"))
+            layout(fig, 420, title="Proporção sem reinternação por IC")
+            fig.update_yaxes(title="% sem reinternação", range=[55, 101])
+            fig.update_xaxes(title="Meses após o fim da janela de 3 meses pós-alta", dtick=6)
+            st.plotly_chart(fig, config=CONFIG)
+            hr = hr_cons if escolha_km == "consulta" else hr_cardio
+            if hr is not None:
+                st.markdown(f"HR ajustado (Cox): **{fmt(hr, 'estimativa')}**. Linhas coladas = sem diferença.")
+    st.caption("Poisson com variância robusta, ajustado por idade (spline), sexo, UF, ano/trimestre da alta, UTI, "
+               "duração da internação e uso prévio de serviços. Custo hospitalar após a alta não foi menor "
+               "entre quem teve consulta. Associação, não causalidade.")
+
+# ----------------------------------------------------------------------------
+# 5. Seleção da coorte
+# ----------------------------------------------------------------------------
+with abas[4]:
+    st.markdown("#### Quem entra na base — e por que isso importa")
+    st.markdown('<div class="cartao">A Nexus inclui quem tem registro ambulatorial identificado (CEP) no SIA e '
+                'liga as internações do SIH a essas pessoas. Quem só aparece no SIA <b>depois</b> da internação '
+                'entrou na base por causa do próprio atendimento pós-alta — o que distorce a comparação. Por '
+                'orientação do tutor, essas pessoas foram excluídas da análise principal.</div>',
+                unsafe_allow_html=True)
+    if not fluxo.empty:
+        f = fluxo.copy()
+        fig = go.Figure(go.Bar(x=f["restantes"], y=f["etapa"].str[:1].str.upper() + f["etapa"].str[1:],
+                               orientation="h", marker_color=[CINZA] * (len(f) - 1) + [CORAL],
+                               text=[f"{br(v, 0)}  (−{br(e, 0)})" if e else br(v, 0)
+                                     for v, e in zip(f["restantes"], f["excluidos"])],
+                               textposition="inside", insidetextanchor="end",
+                               textfont=dict(color="white", size=14)))
+        layout(fig, 70 + 52 * len(f), title="Fluxo da coorte (STROBE)", showlegend=False)
+        fig.update_yaxes(autorange="reversed")
+        fig.update_xaxes(title="Pessoas")
+        fig.update_layout(margin=dict(l=20, r=20, t=40, b=20))
+        st.plotly_chart(fig, config=CONFIG)
+    c1, c2 = st.columns([1, 1.2])
+    with c1:
+        st.markdown('<div class="cartao"><h4>Quem ficou de fora e por quê</h4>'
+                    '• <b>Óbito no hospital</b> antes do marco: não há seguimento.<br>'
+                    '• <b>Internado no marco:</b> ainda não teve a chance de consulta ambulatorial.<br>'
+                    '• <b>Entrou na base depois da internação:</b> a própria consulta pós-alta trouxe a pessoa '
+                    'para a Nexus, o que inflaria o grupo com consulta.<br><br>'
+                    'Ao lado: a fração das internações por IC do SUS que a Nexus captura em cada estado — de '
+                    '~1% (RO, RR) a ~12% (SP).</div>', unsafe_allow_html=True)
+    with c2:
+        if not sel_cob.empty:
+            sc = sel_cob.dropna(subset=["cobertura_pct"]).sort_values("cobertura_pct")
+            fig = go.Figure(go.Bar(x=sc["cobertura_pct"], y=sc["uf"], orientation="h", marker_color=AZUL,
+                                   text=[f"{br(v)}%" for v in sc["cobertura_pct"]], textposition="outside"))
+            fig.update_traces(cliponaxis=False)
+            tot_sih, tot_nx = sel_cob["aih_sih"].sum(), sel_cob["aih_nexus"].sum()
+            layout(fig, 640, title=f"% das internações por IC do SIH (2022–24) presentes na Nexus · total "
+                                   f"{br(100 * tot_nx / tot_sih)}%", showlegend=False)
+            fig.update_xaxes(range=[0, sc["cobertura_pct"].max() * 1.25], title="%")
+            st.plotly_chart(fig, config=CONFIG)
+    if not sel_res.empty:
+        st.markdown("##### Resultados em cada versão da coorte")
+        _sr = sel_res.copy()
+        for _c in ["RR_consulta", "RR_cardio_1a", "RR_cardio_2a_ou_mais"]:
+            if _c in _sr:
+                _sr[_c] = _sr[_c].astype(str).str.replace(".", ",", regex=False)
+        st.dataframe(tabela_br(_sr, {"pessoas": 0, "pct_sem_consulta": 1, "pct_sem_cardio": 1,
+                                          "pct_reint_6m": 1, "episodios_2a_ou_mais": 0}).rename(columns={
+            "versao": "Versão", "pessoas": "Pessoas", "pct_sem_consulta": "% sem consulta",
+            "pct_sem_cardio": "% sem cardiologista", "pct_reint_6m": "% reinternação 6m",
+            "RR_consulta": "RR consulta", "RR_cardio_1a": "RR cardiologista (1ª)",
+            "RR_cardio_2a_ou_mais": "RR cardiologista (2ª+)", "episodios_2a_ou_mais": "Episódios 2ª+"}),
+            hide_index=True)
+        leia("a lacuna (~81%) se mantém em todas as versões; o sinal do cardiologista enfraquece quando se "
+             "corrige a seleção (0,86 → 0,91) e fica sem significância.")
+    st.caption("A Nexus é enriquecida para quem usa cuidado especializado e tem menos idosos 80+ e menos "
+               "Norte/Nordeste: os resultados valem para essa população, não para todo o SUS (Oliveira et al., 2026).")
+
+# ----------------------------------------------------------------------------
+# 6. Planejamento (cenário, sem estimar efeito)
+# ----------------------------------------------------------------------------
+with abas[5]:
+    st.markdown("#### Quantas consultas a mais seriam necessárias para fechar a lacuna?")
+    st.info("Ferramenta de **planejamento de capacidade**. Não estima redução de internações nem economia "
+            "— o estudo não demonstra efeito causal da consulta.")
+    c1, c2 = st.columns(2)
+    meta = c1.slider("Meta: % de pessoas com consulta com cardiologista nos 3 meses pós-alta",
+                     0, 100, 50, step=5)
+    consultas_pp = c2.number_input("Consultas por pessoa na janela", 1, 6, 1)
+    base = lac_uf.rename(columns={"uf_residencia": "uf"}).dropna(subset=["pct_sem_cardio"])
+    base = proteger(base[base["pessoas"] >= 30], "pct_sem_cardio")  # limite quando <10 com cardiologista
+    base["altas_ano"] = base["pessoas"] / MESES_COORTE * 12
+    base["cobertura_atual"] = 100 - base["pct_sem_cardio"]
+    base["pessoas_a_mais_ano"] = base["altas_ano"] * (meta - base["cobertura_atual"]).clip(lower=0) / 100
+    base["consultas_a_mais_ano"] = base["pessoas_a_mais_ano"] * consultas_pp
+    if not oferta.empty:
+        base = base.merge(oferta[["uf", "cardiologistas_sus"]], on="uf", how="left")
+        base["por_cardiologista"] = base["consultas_a_mais_ano"] / base["cardiologistas_sus"]
+    k = st.columns(3)
+    kpi(k[0], f"{br(100 - pct_sem_cardio)}%", "cobertura atual", "consulta com cardiologista em 3 meses")
+    kpi(k[1], f"{meta}%", "meta escolhida", "ajuste no controle acima", destaque=True)
+    kpi(k[2], br(base["consultas_a_mais_ano"].sum(), 0), "consultas a mais por ano",
+        "soma das UFs exibidas (altas captadas pela Nexus)")
+    st.write("")
+    b = base.sort_values("consultas_a_mais_ano")
+    fig = go.Figure(go.Bar(x=b["consultas_a_mais_ano"], y=b["uf"], orientation="h", marker_color=NAVY,
+                           text=[br(v, 0) for v in b["consultas_a_mais_ano"]], textposition="outside"))
+    fig.update_traces(cliponaxis=False)
+    layout(fig, max(320, 30 * len(b)), title="Consultas adicionais por ano, por UF", showlegend=False)
+    st.plotly_chart(fig, config=CONFIG)
+    with st.expander("Tabela detalhada"):
+        mostrar = ["uf", "altas_ano", "cobertura_atual", "pessoas_a_mais_ano", "consultas_a_mais_ano"]
+        if "por_cardiologista" in base:
+            mostrar.append("por_cardiologista")
+        tb = base.sort_values("consultas_a_mais_ano", ascending=False)
+        prot = tb["protegido"].values
+        tb = tabela_br(tb[mostrar], {"altas_ano": 0, "cobertura_atual": 1, "pessoas_a_mais_ano": 0,
+                                     "consultas_a_mais_ano": 0, "por_cardiologista": 1})
+        tb["cobertura_atual"] = [("≤ " if p else "") + v for p, v in zip(prot, tb["cobertura_atual"])]
+        st.dataframe(tb.rename(
+            columns={"uf": "UF", "altas_ano": "Altas/ano (coorte)", "cobertura_atual": "Cobertura atual (%)",
+                     "pessoas_a_mais_ano": "Pessoas a mais/ano", "consultas_a_mais_ano": "Consultas a mais/ano",
+                     "por_cardiologista": "Por cardiologista SUS/ano"}), hide_index=True)
+    st.caption("Altas/ano = pessoas da coorte ÷ 33 meses × 12. \"≤\": limite usado quando o valor exato revelaria menos de 10 pessoas. Refere-se só às altas captadas pela Nexus "
+               "(~7% das internações por IC do SUS); a demanda real é bem maior.")
+
+# ----------------------------------------------------------------------------
+# 7. Análises avançadas
+# ----------------------------------------------------------------------------
+def nome_perfil(r) -> str:
+    if r.get("pct_dialise", 0) > 50:
+        return "Diálise / doença renal"
+    if r.get("pct_fa", 0) > 50:
+        return "Fibrilação atrial"
+    if r.get("pct_hipertensao", 0) > 50:
+        return "Hipertensão"
+    if r.get("pct_diabetes", 0) > 50:
+        return "Diabetes"
+    if r.get("pct_isquemica", 0) > 50:
+        return "Doença isquêmica"
+    if r.get("pct_uti", 0) > 50:
+        return "Internação com UTI"
+    return "Sem comorbidade registrada"
+
+
+with abas[6]:
+    st.markdown("#### Análises complementares (sugeridas pela mentoria)")
+    st.caption("Exploratórias: ampliam a análise principal sem substituí-la.")
+    sec = st.radio("Seção", ["Modelo de risco (ML supervisionado)", "Perfis de pacientes (ML não supervisionado)"],
+                   horizontal=True, label_visibility="collapsed")
+    if sec.startswith("Modelo"):
+        if m_des.empty:
+            st.info("Rode scripts/analises_mentor.py para gerar esta seção.")
+        else:
+            st.markdown("##### É possível prever, no dia da alta, quem vai reinternar por IC em 180 dias?")
+            principais = m_des[~m_des["modelo"].str.contains("enxuto")]
+            best = principais.sort_values("auc_teste", ascending=False).iloc[0]
+            k = st.columns(3)
+            kpi(k[0], br(best["auc_teste"], 2), f"AUC · {best['modelo']}",
+                f"IC95% {br(best['auc_ic95_inf'], 2)}–{br(best['auc_ic95_sup'], 2)} · validação 2024–25 "
+                "(0,5 = acaso; ≥0,7 = útil)")
+            if not m_dec.empty:
+                d1, d10 = m_dec.iloc[0], m_dec.iloc[-1]
+                kpi(k[1], f"{br(d10['reint_observada'])}% × {br(d1['reint_observada'])}%",
+                    "reinternação: maior × menor decil de risco", "o risco varia, mas é difícil de prever")
+                kpi(k[2], f"{br(risco_sem_cardio, 0)}%", "sem cardiologista entre os 20% de maior risco",
+                    "o acompanhamento atual não segue o risco", destaque=True)
+            st.write("")
+            c1, c2 = st.columns([1.3, 1])
+            with c1:
+                if not m_dec.empty:
+                    fig = go.Figure()
+                    fig.add_trace(go.Bar(x=m_dec["decil"], y=m_dec["reint_observada"],
+                                         name="Reinternação observada (%)", marker_color=NAVY))
+                    fig.add_trace(go.Scatter(x=m_dec["decil"], y=m_dec["risco_previsto"], name="Risco previsto (%)",
+                                             mode="lines+markers", line=dict(color=AZUL, width=3)))
+                    fig.add_trace(go.Scatter(x=m_dec["decil"], y=m_dec["sem_cardio"], name="Sem cardiologista (%)",
+                                             mode="lines+markers", line=dict(color=CORAL, width=3, dash="dot"),
+                                             yaxis="y2"))
+                    layout(fig, 460, title="Por decil de risco previsto (validação 2024–25)")
+                    fig.update_layout(yaxis=dict(title="% reinternação / risco"),
+                                      yaxis2=dict(title="% sem cardiologista", overlaying="y", side="right",
+                                                  range=[0, 100], tickvals=[0, 20, 40, 60, 80, 100], showgrid=False))
+                    fig.update_xaxes(title="Decil (1 = menor risco, 10 = maior)", dtick=1)
+                    st.plotly_chart(fig, config=CONFIG)
+            with c2:
+                if not m_imp.empty:
+                    t = m_imp.head(10).iloc[::-1]
+                    fig = go.Figure(go.Bar(x=t["importancia_auc"], y=t["variavel"], orientation="h",
+                                           marker_color=NAVY))
+                    layout(fig, 460, title="Variáveis que mais contribuem", showlegend=False)
+                    fig.update_xaxes(title="Queda da AUC ao embaralhar a variável")
+                    st.plotly_chart(fig, config=CONFIG)
+            leia("a AUC mede quanto o modelo separa quem reinterna de quem não reinterna; com dados "
+                 "administrativos foi baixa. A linha coral mostra que a falta de cardiologista é quase igual "
+                 "em todos os níveis de risco: o acompanhamento não é direcionado a quem tem mais risco.")
+    else:
+        if m_perf.empty:
+            st.info("Rode scripts/analises_mentor.py para gerar esta seção.")
+        else:
+            st.markdown("##### Perfis encontrados pelo algoritmo (k-means)")
+            pf = m_perf.copy()
+            pf["nome"] = [f"{int(r['perfil'])}. {nome_perfil(r)}" for _, r in pf.iterrows()]
+            c1, c2 = st.columns([1.2, 1])
+            with c1:
+                fig = go.Figure()
+                fig.add_trace(go.Bar(x=pf["nome"], y=pf["pct_sem_cardio"], name="% sem cardiologista",
+                                     marker_color=CORAL, text=[f"{br(v)}%" for v in pf["pct_sem_cardio"]],
+                                     textposition="outside"))
+                fig.add_trace(go.Bar(x=pf["nome"], y=pf["pct_reint_180d"], name="% reinternação 180 dias",
+                                     marker_color=NAVY, text=[f"{br(v)}%" for v in pf["pct_reint_180d"]],
+                                     textposition="outside"))
+                fig.update_traces(cliponaxis=False)
+                layout(fig, 470, title="Lacuna e reinternação por perfil", barmode="group")
+                fig.update_yaxes(range=[0, 110], title="%")
+                st.plotly_chart(fig, config=CONFIG)
+            with c2:
+                cols = {"nome": "Perfil", "pessoas": "Pessoas", "idade_media": "Idade média",
+                        "pct_uti": "% UTI", "internacoes_6m": "Internações (6m antes)",
+                        "pct_isquemica": "% isquêmica", "pct_renal": "% renal", "pct_fa": "% FA"}
+                st.dataframe(pf[list(cols)].rename(columns=cols), hide_index=True)
+                sil = pf["silhueta"].iloc[0] if "silhueta" in pf else None
+                if sil is not None:
+                    st.markdown(f'<div class="cartao">Silhueta = <b>{br(sil, 2)}</b> — perfis pouco separados; '
+                                'uso descritivo. Comorbidades são as <i>registradas</i> (sub-registro).</div>',
+                                unsafe_allow_html=True)
+
+# ----------------------------------------------------------------------------
+# 8. Método e limitações
+# ----------------------------------------------------------------------------
+with abas[7]:
     c1, c2 = st.columns(2)
     with c1:
-        fig = px.area(nivel_cid.sort_values("ano"), x="ano", y="obitos", color="grupo_cid",
-                      labels={"obitos": "óbitos", "ano": "", "grupo_cid": ""})
-        fig.update_layout(title="Óbitos por grupo de CID (Brasil)", legend=dict(font=dict(size=10)))
-        st.plotly_chart(fig, width="stretch")
+        st.markdown("""<div class="cartao"><h4>Método</h4>
+<b>Fonte:</b> Nexus Cardiometabólico (Precision Data) — SIA e SIH do SUS ligados por CEP, data de
+nascimento e sexo, 2022–2025.<br><br>
+<b>Coorte:</b> adultos com 1ª internação por IC (CID principal I50) observada desde 2022, internação desde
+jul/2022 e alta com vida até mar/2025; AIHs sobrepostas ou separadas por até 1 dia formam um episódio.
+Excluídos os que só entraram na base (1º registro no SIA) após a internação (n = 4.214), por orientação do tutor.<br><br>
+<b>Exposição:</b> consulta médica especializada (SIGTAP 0301010072 presencial / 0301010307 teleconsulta) nos
+3 meses-calendário após o mês da alta; cardiologista pela ocupação (CBO).<br><br>
+<b>Marco temporal (landmark):</b> o seguimento começa após a janela, evitando viés de tempo imortal.<br><br>
+<b>Desfecho e modelos:</b> reinternação por IC em 6 meses (Poisson robusta → RR); Kaplan-Meier e Cox;
+pareamento por escore de propensão (1:1 e 1:2, SMD &lt; 0,1); antes × depois com grupo de comparação;
+sensibilidades sem diálise, sem oncológicos e sem histórico cardiometabólico pré-2022.<br><br>
+<b>Reprodutibilidade:</b> ordem dos pacientes fixada (resultados idênticos entre execuções); código aberto.<br><br>
+<b>Ética:</b> dados secundários anonimizados, sob os Termos de Uso da Nexus; só resultados agregados;
+células &lt; 10 pessoas suprimidas.</div>""", unsafe_allow_html=True)
     with c2:
-        tab = nivel_cid[nivel_cid.ano == ano].sort_values("taxa_obitos_padronizada", ascending=True)
-        fig = px.bar(tab, x="taxa_obitos_padronizada", y="grupo_cid", orientation="h",
-                     labels={"taxa_obitos_padronizada": "mortalidade padr. /100 mil", "grupo_cid": ""})
-        fig.update_layout(title=f"Mortalidade padronizada por grupo — {ano}")
-        st.plotly_chart(fig, width="stretch")
-    let = nivel_cid[nivel_cid.ano == ano].sort_values("letalidade_hosp_pct", ascending=True)
-    fig = px.bar(let, x="letalidade_hosp_pct", y="grupo_cid", orientation="h",
-                 labels={"letalidade_hosp_pct": "letalidade hospitalar %", "grupo_cid": ""})
-    fig.update_layout(title=f"Letalidade hospitalar por grupo — {ano}")
-    st.plotly_chart(fig, width="stretch")
+        st.markdown("""<div class="cartao"><h4>Limitações</h4>
+• <b>Seleção:</b> a Nexus reúne ~7% das internações por IC do SUS, enriquecida para cuidado especializado;
+sem inferência para todo o SUS.<br><br>
+• <b>"Sem consulta registrada" ≠ "sem cuidado":</b> atenção primária e consultas em BPA consolidado não aparecem.<br><br>
+• <b>Óbito fora do hospital</b> não está na base: quem morre em casa conta como "sem consulta"
+(mesmo no pior caso, com 10% de óbitos em 3 meses, a lacuna seria ~79%).<br><br>
+• <b>Comorbidades sub-registradas</b> (CID secundário vazio): o ajuste é parcial.<br><br>
+• <b>Faltam</b> fração de ejeção e classe funcional (NYHA); confundimento não medido.<br><br>
+• <b>Datas do SIA são mensais;</b> não medem retorno em 7–14 dias. Nov–dez/2025 com dados ainda parciais.<br><br>
+• <b>Dapagliflozina não avaliada:</b> sem fração de ejeção e sem Farmácia Popular, não se separa efeito de indicação.<br><br>
+• <b>Associação, não causalidade;</b> o sinal do cardiologista é exploratório.</div>""", unsafe_allow_html=True)
+    st.markdown("""<div class="cartao"><h4>Referências</h4>
+[1] Simões MV et al. Diretriz Brasileira de Insuficiência Cardíaca 2026. Arq Bras Cardiol. 2026;123:e20260830.<br>
+[2] Mebazaa A et al. STRONG-HF. Lancet. 2022;400:1938–52.<br>
+[3] Hernandez AF et al. Relationship between early physician follow-up and 30-day readmission among Medicare
+beneficiaries hospitalized for heart failure. JAMA. 2010;303(17):1716-22.<br>
+[4] Oliveira JCB et al. Nexus. Pharmacoepidemiol Drug Saf. 2026;35(6):e70391.</div>""", unsafe_allow_html=True)
 
-# ----------------------------------------------------------------------------- qualidade
-with aba_qual:
-    st.subheader("Qualidade dos dados e limitações")
-    if qual is not None:
-        q = qual[qual.ano == ano].copy()
-        q["cod"] = q["uf"].map(UF_COD)
-        c1, c2 = st.columns([3, 2])
-        with c1:
-            geo = carregar_geojson()
-            if geo:
-                fig = px.choropleth(q, geojson=geo, locations="cod", featureidkey="properties.codarea",
-                                    color="pct_mal_definidos", hover_name="uf", color_continuous_scale="Purples",
-                                    labels={"pct_mal_definidos": "% mal definidos"})
-                fig.update_geos(fitbounds="locations", visible=False)
-                fig.update_layout(title=f"% de óbitos com causa mal definida (R00–R99) — {ano}",
-                                  margin=dict(l=0, r=0, t=40, b=0), height=480)
-                st.plotly_chart(fig, width="stretch")
-        with c2:
-            reg = qual.groupby(["regiao", "ano"], as_index=False)[["obitos_total", "obitos_mal_definidos"]].sum()
-            reg["pct"] = 100 * reg.obitos_mal_definidos / reg.obitos_total
-            fig = px.line(reg, x="ano", y="pct", color="regiao", markers=True,
-                          labels={"pct": "% mal definidos", "ano": "", "regiao": ""})
-            fig.update_layout(title="Causa mal definida por região", height=480)
-            st.plotly_chart(fig, width="stretch")
-    else:
-        st.info("Rode python scripts/qualidade_sim.py para ver a qualidade da causa de óbito.")
-
-    st.markdown("""
-- **Recorte CV estrito:** I00–I99 exceto I80–I89 (doenças venosas). Em 2023–2024 o AP teve um salto de
-  cirurgias eletivas de varizes (I80–I89: de ~100 para ~12 mil/ano) que distorcia as comparações.
-- **Internações = SUS apenas** (SIH, AIH aprovadas). Volume depende da oferta de serviços, não só da doença.
-- **Internações de 2024** incluem AIH cobradas com atraso em jan–jun/2025.
-- **Denominadores:** Projeções IBGE Revisão 2024 (UF × sexo × idade), já ajustadas ao Censo 2022 — evita o
-  "degrau" das estimativas municipais pré-censo.
-- **Causas mal definidas (R00–R99)** subestimam a mortalidade CV onde são mais frequentes.
-- **Variações altas em UFs pequenas** (AP, AC) refletem números absolutos baixos e mudanças na oferta.
-""")
-
-# ----------------------------------------------------------------------------- dados
-with aba_dados:
-    nivel = st.radio("Nível", ["UF", "Região", "Brasil"], horizontal=True)
-    tabela = base[base.nivel == nivel].sort_values(["local", "ano"])
-    st.dataframe(tabela, width="stretch", hide_index=True)
-    st.download_button("Baixar CSV filtrado", tabela.to_csv(index=False).encode("utf-8-sig"),
-                       file_name=f"indicadores_{nivel}_{sexo}.csv", mime="text/csv")
+st.markdown('<div class="rodape">CardioRadar · Time DataPulse · Study-a-thon RWE Brasil 2026 · Dados agregados, '
+            'grupos &lt; 10 pessoas suprimidos · Associação, não causalidade</div>', unsafe_allow_html=True)

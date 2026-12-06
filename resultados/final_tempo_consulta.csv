@@ -1,0 +1,13 @@
+grupo,tipo,pessoas,ate_1m_pct,ate_3m_pct,ate_6m_pct,ate_12m_pct,mediana_meses_entre_quem_teve
+Brasil (coorte),Consulta especializada,16269,10.3,19.0,25.4,31.5,3.0
+Brasil (coorte),Cardiologista,16269,4.8,10.0,14.1,18.1,3.0
+Centro-Oeste,Consulta especializada,963,4.0,8.0,12.7,20.6,5.0
+Centro-Oeste,Cardiologista,963,1.6,3.8,6.6,10.9,5.0
+Nordeste,Consulta especializada,1751,6.9,13.8,20.8,29.4,4.0
+Nordeste,Cardiologista,1751,3.5,7.3,11.8,17.1,4.0
+Norte,Consulta especializada,486,9.1,16.5,22.2,27.2,3.0
+Norte,Cardiologista,486,3.5,6.6,8.8,11.3,3.0
+Sudeste,Consulta especializada,8898,9.9,17.7,23.5,28.9,2.0
+Sudeste,Cardiologista,8898,4.2,8.7,12.1,15.6,3.0
+Sul,Consulta especializada,4171,14.3,26.9,34.7,41.1,2.0
+Sul,Cardiologista,4171,7.3,15.8,21.6,26.5,3.0

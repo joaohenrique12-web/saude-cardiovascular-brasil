@@ -1,17 +1,21 @@
+# dados (Termos de Uso Nexus: não redistribuir)
+data/
+dados/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.dbc
+*.dbf
+
 # ambiente
 .venv/
+.idea/
 __pycache__/
 *.pyc
-.ipynb_checkpoints/
-.idea/
-.vscode/
-
-# dados (grandes demais para o GitHub e reproduzíveis pelos scripts)
-data/
-*.parquet
-*.zip
-*.log
-dados/
-
-# streamlit
 .streamlit/secrets.toml
+.env
+
+# saídas que não vão para o painel
+exploracao_nexus.txt
+verificacao_nexus.txt
+resultados/*.txt

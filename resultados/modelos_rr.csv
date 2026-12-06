@@ -1,0 +1,14 @@
+analise,termo,n,rr,ic95_inf,ic95_sup,p
+Primário: consulta x nenhuma,consulta,17885,0.976,0.883,1.078,0.6275
+Sens.: sem reinternação na janela,consulta,13483,0.938,0.824,1.069,0.3373
+Sens.: só cardiologista (exploratório),cardio,17885,0.913,0.801,1.041,0.1749
+Secundário: qualquer internação,consulta,17885,1.044,0.985,1.106,0.1443
+Exploratório: dapagliflozina pós-alta,dapa_pos,17885,0.803,0.672,0.96,0.0159
+Dapa: só usuários novos (sem uso prévio),dapa_pos,17339,0.791,0.631,0.991,0.0416
+Dapa: ajustado também por cardiologista,dapa_pos,17885,0.803,0.672,0.96,0.016
+Dapa: ajustado também por cardiologista,cardio,17885,0.914,0.802,1.041,0.1763
+Dapa: sem reinternação na janela,dapa_pos,13483,0.742,0.594,0.926,0.0083
+Dapa: qualquer internação,dapa_pos,17885,0.774,0.693,0.864,0.0
+CardioRadar: ILAR (ref. 0.0%),"C(ilar_cat, Treatment('0.0'))[T.100.0]",17885,1.216,0.908,1.629,0.1897
+CardioRadar: ILAR (ref. 0.0%),"C(ilar_cat, Treatment('0.0'))[T.33.3]",17885,1.303,0.942,1.803,0.1102
+CardioRadar: ILAR (ref. 0.0%),"C(ilar_cat, Treatment('0.0'))[T.66.7]",17885,1.165,0.857,1.585,0.3298

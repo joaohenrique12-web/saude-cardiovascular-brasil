@@ -1,0 +1,95 @@
+variavel,codigo,smd_antes,smd_depois,exposicao
+Idade (anos),idade,-0.009,0.03,Consulta especializada
+Dias de internação (log),log_dias,0.086,-0.015,Consulta especializada
+Custo da internação (log),log_custo,0.058,-0.009,Consulta especializada
+Internações nos 6 meses antes (log),log_int_prev,0.018,0.011,Consulta especializada
+Internações anteriores desde 2022,int_prev_total,0.009,0.017,Consulta especializada
+Meses com atendimento ambulatorial (6m antes),meses_sia_6m,0.37,0.031,Consulta especializada
+Grupos cardiometabólicos antes de 2022,grupos_cm_antes_2022,0.105,0.022,Consulta especializada
+Sexo masculino,masculino,0.001,-0.004,Consulta especializada
+Passou pela UTI,uti,0.071,0.001,Consulta especializada
+Consulta especializada (6m antes),consulta_prev_6m,1.119,0.008,Consulta especializada
+Cardiologista (6m antes),cardio_prev_6m,0.665,0.056,Consulta especializada
+Diálise (6m antes),dialise_6m,0.024,0.009,Consulta especializada
+Medicamento especializado (6m antes),medic_especializado_6m,-0.119,0.02,Consulta especializada
+Diabetes,dx_diabetes,0.005,0.013,Consulta especializada
+Hipertensão,dx_hipertensao,0.1,0.001,Consulta especializada
+Doença isquêmica,dx_isquemica,0.051,-0.01,Consulta especializada
+Fibrilação atrial,dx_fa,0.08,0.009,Consulta especializada
+AVC,dx_avc,0.017,0.013,Consulta especializada
+Doença renal crônica,dx_renal,0.116,0.006,Consulta especializada
+Obesidade,dx_obesidade,0.007,-0.01,Consulta especializada
+DPOC,dx_dpoc,0.022,0.007,Consulta especializada
+UF: AM,uf_AM,0.015,-0.007,Consulta especializada
+UF: BA,uf_BA,-0.146,0.0,Consulta especializada
+UF: CE,uf_CE,-0.082,-0.003,Consulta especializada
+UF: DF,uf_DF,-0.143,-0.008,Consulta especializada
+UF: ES,uf_ES,-0.154,0.008,Consulta especializada
+UF: GO,uf_GO,-0.115,-0.026,Consulta especializada
+UF: MA,uf_MA,-0.107,0.0,Consulta especializada
+UF: MG,uf_MG,0.508,-0.004,Consulta especializada
+UF: MS,uf_MS,-0.071,0.007,Consulta especializada
+UF: MT,uf_MT,-0.016,-0.007,Consulta especializada
+UF: Outras UFs,uf_Outras UFs,-0.013,-0.03,Consulta especializada
+UF: PA,uf_PA,-0.054,0.0,Consulta especializada
+UF: PB,uf_PB,0.0,-0.008,Consulta especializada
+UF: PE,uf_PE,0.076,-0.018,Consulta especializada
+UF: PI,uf_PI,-0.08,0.026,Consulta especializada
+UF: PR,uf_PR,0.082,0.039,Consulta especializada
+UF: RJ,uf_RJ,0.019,-0.008,Consulta especializada
+UF: RN,uf_RN,-0.078,-0.008,Consulta especializada
+UF: RS,uf_RS,0.289,-0.005,Consulta especializada
+UF: SC,uf_SC,-0.005,-0.035,Consulta especializada
+UF: SE,uf_SE,0.101,-0.009,Consulta especializada
+UF: SP,uf_SP,-0.536,0.024,Consulta especializada
+UF: TO,uf_TO,-0.022,-0.007,Consulta especializada
+Alta em 2023,ano_2023,-0.034,0.002,Consulta especializada
+Alta em 2024,ano_2024,0.018,-0.014,Consulta especializada
+Alta em 2025,ano_2025,0.019,-0.006,Consulta especializada
+Idade (anos),idade,-0.117,-0.008,Cardiologista
+Dias de internação (log),log_dias,0.024,-0.02,Cardiologista
+Custo da internação (log),log_custo,0.026,-0.009,Cardiologista
+Internações nos 6 meses antes (log),log_int_prev,-0.043,0.022,Cardiologista
+Internações anteriores desde 2022,int_prev_total,-0.123,0.007,Cardiologista
+Meses com atendimento ambulatorial (6m antes),meses_sia_6m,0.282,0.049,Cardiologista
+Grupos cardiometabólicos antes de 2022,grupos_cm_antes_2022,0.14,0.005,Cardiologista
+Sexo masculino,masculino,0.049,-0.007,Cardiologista
+Passou pela UTI,uti,0.055,-0.004,Cardiologista
+Consulta especializada (6m antes),consulta_prev_6m,0.963,0.014,Cardiologista
+Cardiologista (6m antes),cardio_prev_6m,0.901,0.052,Cardiologista
+Diálise (6m antes),dialise_6m,-0.108,0.055,Cardiologista
+Medicamento especializado (6m antes),medic_especializado_6m,-0.16,0.007,Cardiologista
+Diabetes,dx_diabetes,-0.057,-0.016,Cardiologista
+Hipertensão,dx_hipertensao,0.098,0.016,Cardiologista
+Doença isquêmica,dx_isquemica,0.149,0.03,Cardiologista
+Fibrilação atrial,dx_fa,0.131,0.035,Cardiologista
+AVC,dx_avc,-0.013,-0.008,Cardiologista
+Doença renal crônica,dx_renal,-0.021,0.023,Cardiologista
+Obesidade,dx_obesidade,-0.008,0.0,Cardiologista
+DPOC,dx_dpoc,-0.051,0.0,Cardiologista
+UF: AM,uf_AM,-0.03,0.037,Cardiologista
+UF: BA,uf_BA,-0.162,0.067,Cardiologista
+UF: CE,uf_CE,-0.144,-0.017,Cardiologista
+UF: DF,uf_DF,-0.15,-0.02,Cardiologista
+UF: ES,uf_ES,-0.134,0.057,Cardiologista
+UF: GO,uf_GO,-0.114,0.067,Cardiologista
+UF: MA,uf_MA,-0.11,0.0,Cardiologista
+UF: MG,uf_MG,0.391,-0.028,Cardiologista
+UF: MS,uf_MS,-0.053,-0.005,Cardiologista
+UF: MT,uf_MT,-0.038,-0.007,Cardiologista
+UF: Outras UFs,uf_Outras UFs,-0.022,0.015,Cardiologista
+UF: PA,uf_PA,-0.054,0.0,Cardiologista
+UF: PB,uf_PB,0.027,0.012,Cardiologista
+UF: PE,uf_PE,0.107,-0.02,Cardiologista
+UF: PI,uf_PI,-0.086,0.0,Cardiologista
+UF: PR,uf_PR,0.091,-0.011,Cardiologista
+UF: RJ,uf_RJ,-0.001,0.032,Cardiologista
+UF: RN,uf_RN,-0.081,0.0,Cardiologista
+UF: RS,uf_RS,0.358,-0.053,Cardiologista
+UF: SC,uf_SC,0.006,0.009,Cardiologista
+UF: SE,uf_SE,0.144,0.017,Cardiologista
+UF: SP,uf_SP,-0.534,0.042,Cardiologista
+UF: TO,uf_TO,-0.051,0.0,Cardiologista
+Alta em 2023,ano_2023,-0.025,0.041,Cardiologista
+Alta em 2024,ano_2024,-0.001,-0.044,Cardiologista
+Alta em 2025,ano_2025,0.029,-0.01,Cardiologista

@@ -1,0 +1,3 @@
+sexo,pessoas,sem_consulta,sem_cardio,com_dapa,reint_ic,pct_sem_consulta,pct_sem_cardio,pct_com_dapa,pct_reint_ic,prot_pct_sem_consulta,prot_pct_sem_cardio,prot_pct_com_dapa,prot_pct_reint_ic
+FEMININO,8720,7054,7880,524,1126,80.9,90.4,6.0,12.9,False,False,False,False
+MASCULINO,9165,7411,8200,598,1231,80.9,89.5,6.5,13.4,False,False,False,False

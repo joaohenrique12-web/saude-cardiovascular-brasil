@@ -5,3 +5,5 @@ duckdb
 openpyxl
 plotly
 streamlit
+numpy
+scipy

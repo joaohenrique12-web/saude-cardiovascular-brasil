@@ -1,0 +1,7 @@
+faixa_etaria,pessoas,sem_consulta,sem_cardio,com_dapa,reint_ic,pct_sem_consulta,pct_sem_cardio,pct_com_dapa,pct_reint_ic,prot_pct_sem_consulta,prot_pct_sem_cardio,prot_pct_com_dapa,prot_pct_reint_ic
+18-39,628,524,562,17,97,83.4,89.5,2.7,15.4,False,False,False,False
+40-49,1491,1208,1312,62,208,81.0,88.0,4.2,14.0,False,False,False,False
+50-59,3269,2604,2898,147,441,79.7,88.7,4.5,13.5,False,False,False,False
+60-69,5227,4226,4694,353,663,80.8,89.8,6.8,12.7,False,False,False,False
+70-79,4792,3875,4327,391,593,80.9,90.3,8.2,12.4,False,False,False,False
+80+,2478,2028,2287,152,355,81.8,92.3,6.1,14.3,False,False,False,False

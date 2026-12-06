@@ -1,0 +1,20 @@
+variavel,categoria,Com consulta,Total
+faixa_etaria,18-39,104,628
+faixa_etaria,40-49,283,1491
+faixa_etaria,50-59,665,3269
+faixa_etaria,60-69,1001,5227
+faixa_etaria,70-79,917,4792
+faixa_etaria,80+,450,2478
+raca_cor,AMARELA,84,284
+raca_cor,BRANCA,1767,9118
+raca_cor,INDIGENA,<10,<10
+raca_cor,N/A,18,117
+raca_cor,PARDA,1299,6988
+raca_cor,PRETA,247,1369
+regiao,Centro-Oeste,101,1071
+regiao,Nordeste,297,1959
+regiao,Norte,93,550
+regiao,Sudeste,1725,9767
+regiao,Sul,1204,4538
+sexo,FEMININO,1666,8720
+sexo,MASCULINO,1754,9165

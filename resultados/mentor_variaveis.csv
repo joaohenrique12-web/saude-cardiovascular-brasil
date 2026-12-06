@@ -1,0 +1,28 @@
+variavel,codigo,auc_univariada,discriminacao,direcao,coef_lasso,selecionada_lasso
+Custo da internação (log),log_custo,0.452,0.048,↓ risco,-0.204,True
+Registros cardiometabólicos antes de 2022,datas_cm_antes_2022,0.531,0.031,↑ risco,0.008,True
+Internações anteriores (desde 2022),int_prev_total,0.53,0.03,↑ risco,0.045,True
+Grupos cardiometabólicos antes de 2022,grupos_cm_antes_2022,0.528,0.028,↑ risco,0.087,True
+Internações nos 6 meses anteriores,int_prev_6m,0.528,0.028,↑ risco,0.092,True
+Diárias de UTI,diarias_uti,0.478,0.022,↓ risco,0.063,True
+Passou pela UTI,uti,0.478,0.022,↓ risco,0.016,True
+Sexo masculino,sexo_masc,0.519,0.019,↑ risco,0.082,True
+Meses com atendimento ambulatorial (6m),meses_sia_6m,0.518,0.018,↑ risco,0.068,True
+Idade,idade,0.482,0.018,↓ risco,-0.096,True
+Dias de internação,dias,0.486,0.014,↓ risco,-0.027,True
+Região Sul,regiao_Sul,0.514,0.014,↑ risco,0.01,True
+Doença isquêmica,dx_isquemica,0.491,0.009,↓ risco,-0.065,True
+Região Nordeste,regiao_Nordeste,0.492,0.008,↓ risco,-0.045,True
+Hipertensão,dx_hipertensao,0.508,0.008,↑ risco,0.06,True
+Região Sudeste,regiao_Sudeste,0.494,0.006,↓ risco,-0.04,True
+DPOC,dx_dpoc,0.506,0.006,↑ risco,0.035,True
+Diálise (6m antes),dialise_6m,0.495,0.005,↓ risco,-0.171,True
+Consulta especializada (6m antes),consulta_prev_6m,0.505,0.005,↑ risco,0.002,True
+Medicamento especializado (6m antes),medic_especializado_6m,0.503,0.003,↑ risco,-0.029,True
+Cardiologista nos 6 meses anteriores,cardio_prev_6m,0.502,0.002,↑ risco,-0.017,True
+Fibrilação atrial,dx_fa,0.498,0.002,↓ risco,-0.052,True
+Diabetes,dx_diabetes,0.501,0.001,↑ risco,-0.016,True
+AVC,dx_avc,0.499,0.001,↓ risco,-0.023,True
+Doença renal crônica,dx_renal,0.499,0.001,↓ risco,0.025,True
+Região Centro-Oeste,regiao_Centro-Oeste,0.499,0.001,↓ risco,-0.013,True
+Obesidade,dx_obesidade,0.5,0.0,↓ risco,-0.021,True

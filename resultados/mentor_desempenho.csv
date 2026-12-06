@@ -1,0 +1,4 @@
+modelo,auc_teste,auc_ic95_inf,auc_ic95_sup,brier,prevalencia_teste
+Logística LASSO,0.552,0.539,0.566,0.1528,0.189
+Gradient boosting,0.565,0.55,0.579,0.1516,0.189
+Gradient boosting enxuto (7 variáveis),0.552,0.538,0.566,0.1523,0.189

@@ -1,0 +1,11 @@
+grupo,pessoas,com_cardiologista,pct_sem_cardio,pct_reint_6m
+Causa isquêmica,3893,496,87.3,10.7
+Causa hipertensiva (I11/I13),213,21,90.1,15.0
+Causa valvar,742,99,86.7,6.3
+Cardiomiopatia / Chagas,243,39,84.0,16.0
+Fibrilação atrial,340,69,79.7,11.5
+Sem causa registrada,12976,1160,91.1,14.1
+IC com fração reduzida provável,940,94,90.0,16.7
+Complexidade baixa,5962,589,90.1,14.1
+Complexidade média,5961,592,90.1,13.7
+Complexidade alta,5962,624,89.5,11.7

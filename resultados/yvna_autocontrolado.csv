@@ -1,0 +1,9 @@
+desfecho,analise,pacientes,razao_depois_vs_antes,ic95_inf,ic95_sup,p
+Internações por IC,principal,2910,0.633,0.529,0.758,0.0
+Internações por IC,sem os 2 meses antes da consulta,2910,0.807,0.651,1.001,0.0509
+Dias internado por IC,principal,2910,0.71,0.673,0.749,0.0
+Dias internado por IC,sem os 2 meses antes da consulta,2910,0.755,0.709,0.805,0.0
+Custo das internações por IC,principal,2910,0.964,0.939,0.989,0.0057
+Custo das internações por IC,sem os 2 meses antes da consulta,2910,1.005,0.975,1.036,0.7343
+Internações por qualquer causa,principal,2910,0.917,0.823,1.022,0.1159
+Internações por qualquer causa,sem os 2 meses antes da consulta,2910,1.051,0.926,1.192,0.4399

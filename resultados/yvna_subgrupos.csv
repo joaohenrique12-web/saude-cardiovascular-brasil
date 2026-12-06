@@ -1,0 +1,17 @@
+analise,desfecho,exposicao,n,expostos,razao,ic95_inf,ic95_sup,p
+Causa isquêmica,reint_ic_6m,cardio,3893,496,0.948,0.725,1.239,0.6966
+Causa isquêmica,dias_ic,cardio,3893,496,0.843,0.521,1.364,0.4867
+Causa valvar,reint_ic_6m,cardio,742,99,1.188,0.524,2.691,0.6798
+Causa valvar,dias_ic,cardio,742,99,1.607,0.538,4.793,0.3954
+Fibrilação atrial,reint_ic_6m,cardio,340,69,0.463,0.203,1.055,0.0669
+Fibrilação atrial,dias_ic,cardio,340,69,1.092,0.331,3.599,0.8851
+Sem causa registrada,reint_ic_6m,cardio,12976,1160,0.869,0.742,1.019,0.0838
+Sem causa registrada,dias_ic,cardio,12976,1160,0.846,0.634,1.129,0.2551
+IC com fração reduzida provável,reint_ic_6m,cardio,940,94,0.883,0.527,1.482,0.6382
+IC com fração reduzida provável,dias_ic,cardio,940,94,1.238,0.385,3.979,0.7198
+Complexidade baixa,reint_ic_6m,cardio,5962,589,0.934,0.753,1.16,0.5388
+Complexidade baixa,dias_ic,cardio,5962,589,1.022,0.641,1.63,0.9269
+Complexidade média,reint_ic_6m,cardio,5961,592,0.872,0.692,1.097,0.2421
+Complexidade média,dias_ic,cardio,5961,592,0.943,0.655,1.357,0.7506
+Complexidade alta,reint_ic_6m,cardio,5962,624,0.901,0.712,1.139,0.383
+Complexidade alta,dias_ic,cardio,5962,624,0.703,0.5,0.989,0.0428

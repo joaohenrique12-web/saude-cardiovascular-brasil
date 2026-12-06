@@ -1,0 +1,8 @@
+versao,pessoas,excluidos_vs_V0,pct_da_V0,idade_media,pct_masculino,pct_uti,dias_mediana,pct_internacao_6m_antes,pct_sia_6m_antes,pct_diabetes,pct_dialise,pct_onco,pct_sudeste,pct_nordeste,pct_sul
+V0 Original,22099,0,100.0,65.3,52.6,24.4,7.0,23.2,68.0,4.7,2.4,4.7,54.1,12.0,24.9
+V1 Entrada no SIA antes do índice (estrito),17885,4214,80.9,65.5,51.2,24.7,7.0,25.4,84.0,5.5,2.6,5.7,54.6,11.0,25.4
+V1b Entrada antes do índice (amplo),21065,1034,95.3,65.5,51.6,24.3,7.0,23.9,71.3,4.8,2.5,4.9,54.2,11.6,25.2
+V2 V1 + sem registro cardiometabólico antes de 2022,10012,12087,45.3,64.1,51.5,25.9,7.0,26.0,82.9,4.4,2.5,6.0,53.7,12.5,23.8
+S1 V1 sem diálise,17412,4687,78.8,65.5,51.1,24.3,7.0,25.0,83.8,5.5,0.0,5.7,54.8,10.8,25.4
+S2 V1 sem oncológicos,16867,5232,76.3,65.2,51.4,24.8,7.0,24.6,83.4,5.5,2.6,0.0,54.5,11.1,25.2
+S3 V1 sem diálise e sem oncológicos,16421,5678,74.3,65.3,51.3,24.4,7.0,24.2,83.2,5.5,0.0,0.0,54.6,10.9,25.3

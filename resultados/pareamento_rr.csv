@@ -1,0 +1,7 @@
+exposicao,analise,n,expostos,reint_expostos_pct,reint_nao_expostos_pct,rr,ic95_inf,ic95_sup,p
+Consulta especializada,"Análise principal (regressão, coorte toda)",17885,3420,13.3,13.1,0.976,0.883,1.078,0.6279
+Consulta especializada,Pareado (só a exposição),5958,2979,13.0,13.1,0.992,0.87,1.132,0.9085
+Consulta especializada,Pareado + ajuste (duplamente robusto),5958,2979,13.0,13.1,0.99,0.868,1.13,0.8833
+Cardiologista,"Análise principal (regressão, coorte toda)",17885,1805,12.6,13.2,0.913,0.801,1.041,0.1755
+Cardiologista,Pareado (só a exposição),3506,1753,12.9,14.9,0.863,0.73,1.019,0.083
+Cardiologista,Pareado + ajuste (duplamente robusto),3506,1753,12.9,14.9,0.863,0.73,1.021,0.0858

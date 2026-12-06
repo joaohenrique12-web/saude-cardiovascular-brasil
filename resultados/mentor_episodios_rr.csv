@@ -1,0 +1,7 @@
+analise,exposicao,episodios,pacientes,eventos,rr,ic95_inf,ic95_sup,p
+Todos os episódios: consulta especializada,consulta,23745,18118,3743,1.026,0.94,1.12,0.5693
+1ª internação: consulta especializada,consulta,17885,17885,2357,0.976,0.883,1.078,0.6279
+2ª ou mais: consulta especializada,consulta,5860,3958,1386,1.11,0.969,1.27,0.1317
+Todos os episódios: cardiologista,cardio,23745,18118,3743,1.008,0.906,1.122,0.8807
+1ª internação: cardiologista,cardio,17885,17885,2357,0.913,0.801,1.041,0.1755
+2ª ou mais: cardiologista,cardio,5860,3958,1386,1.122,0.963,1.308,0.1386

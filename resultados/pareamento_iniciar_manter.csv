@@ -1,0 +1,5 @@
+exposicao,estrato,pessoas,expostos,pct_dos_expostos,rr,ic95_inf,ic95_sup,p,expostos_pareados,controles
+Consulta especializada,Iniciar (sem uso nos 6m antes),14251,1439,42.1,0.888,0.737,1.07,0.2108,1439,1439
+Consulta especializada,Manter (já usava nos 6m antes),3634,1981,57.9,1.037,0.859,1.252,0.7048,1467,1467
+Cardiologista,Iniciar (sem uso nos 6m antes),16282,1085,60.1,0.889,0.71,1.113,0.3043,1084,1084
+Cardiologista,Manter (já usava nos 6m antes),1603,720,39.9,0.977,0.736,1.297,0.8721,613,613
