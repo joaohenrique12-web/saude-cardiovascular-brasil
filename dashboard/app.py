@@ -77,6 +77,14 @@ st.markdown(f"""
 div[data-testid="stPlotlyChart"] {{background: white; border-radius: 16px; padding: 8px;
                                    box-shadow: 0 2px 10px rgba(11,22,64,.07);}}
 .rodape {{color: #5B6B7F; font-size: .8rem; text-align: center; margin-top: 30px;}}
+@media (max-width: 640px) {{
+  .banner {{padding: 20px 20px 18px 20px;}}
+  .banner h1 {{font-size: 2rem;}}
+  .banner .sub {{font-size: 1rem;}}
+  .banner .onda {{display: none;}}
+  .kpi .valor {{font-size: 1.9rem;}}
+  .mensagem .texto {{font-size: 1.05rem;}}
+}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -333,26 +341,26 @@ def forest(linhas, titulo, altura=None):
     """linhas: lista de (grupo, rótulo, rr, li, ls, destaque)."""
     f = pd.DataFrame(linhas, columns=["grupo", "rotulo", "rr", "li", "ls", "dest"]).dropna(subset=["rr"])
     f = f.iloc[::-1].reset_index(drop=True)
-    f["y"] = f["grupo"] + " · " + f["rotulo"]
+    f["lab"] = [f"{'<b>' if d else ''}{r}<br><span style='color:{CORAL if d else NAVY}'>"
+                f"{br(a, 2)} ({br(b, 2)}–{br(c, 2)})</span>{'</b>' if d else ''}"
+                for r, a, b, c, d in zip(f["rotulo"], f["rr"], f["li"], f["ls"], f["dest"])]
     fig = go.Figure()
     fig.add_vrect(x0=0.5, x1=1, fillcolor="#E9F7F1", opacity=0.6, line_width=0, layer="below")
     fig.add_trace(go.Scatter(
-        x=f["rr"], y=f["rotulo"], mode="markers",
+        x=f["rr"], y=f["lab"], mode="markers",
         marker=dict(size=[18 if d else 13 for d in f["dest"]], color=[CORAL if d else NAVY for d in f["dest"]],
                     symbol=["square" if d else "circle" for d in f["dest"]]),
         error_x=dict(type="data", symmetric=False, array=f["ls"] - f["rr"], arrayminus=f["rr"] - f["li"],
                      thickness=3, width=7, color=NAVY),
         customdata=np.stack([f["li"], f["ls"], f["grupo"]], axis=1),
-        hovertemplate="<b>%{y}</b><br>%{customdata[2]}<br>RR %{x:.2f} "
+        hovertemplate="%{customdata[2]}<br>RR %{x:.2f} "
                       "(%{customdata[0]:.2f}–%{customdata[1]:.2f})<extra></extra>"))
-    for _, r in f.iterrows():
-        fig.add_annotation(x=1.01, y=r["rotulo"], xref="paper", text=f"{br(r['rr'], 2)} ({br(r['li'], 2)}–{br(r['ls'], 2)})",
-                           showarrow=False, xanchor="left", font=dict(size=13, color=CORAL if r["dest"] else NAVY))
     fig.add_vline(x=1, line_dash="dash", line_color=CINZA)
-    layout(fig, altura or 70 + 46 * len(f), title=titulo, showlegend=False)
+    layout(fig, altura or 80 + 58 * len(f), title=titulo, showlegend=False)
     fig.update_xaxes(type="log", range=[np.log10(0.5), np.log10(1.8)], tickvals=[0.6, 0.8, 1, 1.2, 1.5],
-                     ticktext=["0,6", "0,8", "1", "1,2", "1,5"], title="← menos reinternação | mais reinternação →")
-    fig.update_layout(margin=dict(l=20, r=170, t=50, b=20))
+                     ticktext=["0,6", "0,8", "1", "1,2", "1,5"], title="← menos | mais reinternação →")
+    fig.update_layout(margin=dict(l=10, r=20, t=50, b=20))
+    fig.update_yaxes(tickfont=dict(size=12))
     return fig
 
 
@@ -502,7 +510,7 @@ with abas[1]:
                                          line=dict(color=cor, width=4), marker=dict(size=10),
                                          text=[f"{br(v)}%" for v in y], textposition=pos, cliponaxis=False,
                                          hovertemplate="Até %{x} meses: %{y:.1f}%<extra></extra>"))
-            layout(fig, 430, title="Proporção acumulada com a 1ª consulta após a alta")
+            layout(fig, 430, title="1ª consulta após a alta (acumulado)")
             fig.update_xaxes(title="Meses após o mês da alta", tickvals=meses, range=[0.4, 12.6])
             fig.update_yaxes(title="%", range=[0, 50])
             st.plotly_chart(fig, config=CONFIG)
@@ -591,7 +599,7 @@ with abas[1]:
                 fig = go.Figure(go.Bar(x=ta["ano"].astype(int).astype(str), y=ta["pct_tele"], marker_color=AZUL,
                                        text=[f"{br(x, 2)}%" for x in ta["pct_tele"]], textposition="outside"))
                 fig.update_traces(cliponaxis=False)
-                layout(fig, 300, title="% de teleconsulta entre as consultas especializadas (toda a base)",
+                layout(fig, 300, title="% de teleconsulta (toda a base)",
                        showlegend=False)
                 fig.update_yaxes(range=[0, max(ta["pct_tele"].max() * 1.4, 1)], title="%")
                 st.plotly_chart(fig, config=CONFIG)
@@ -607,7 +615,8 @@ with abas[2]:
         st.info("Rode scripts/cardiologistas_uf.py para gerar esta análise.")
     else:
         lu = lac_uf.rename(columns={"uf_residencia": "uf"})
-        d = oferta.merge(lu[["uf", "pessoas", "sem_cardio", "pct_sem_cardio", "pct_sem_consulta"]], on="uf")
+        d = oferta.merge(lu[[c for c in ["uf", "pessoas", "sem_cardio", "pct_sem_cardio", "pct_sem_consulta",
+                                          "prot_pct_sem_cardio"] if c in lu]], on="uf")
         d = d[d["pessoas"] >= 30].dropna(subset=["pct_sem_cardio"])
         d["pct_real"] = d["pct_sem_cardio"]  # correlação usa o valor exato; o gráfico, o protegido
         d = proteger(d, "pct_sem_cardio")
@@ -619,9 +628,11 @@ with abas[2]:
         d["tam"] = 12 + 26 * (d["pessoas"] / pmax) ** 0.5
         fig = go.Figure()
         for rg, sub in d.groupby("regiao"):
+            fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=rg, legendgroup=rg,
+                                     marker=dict(size=12, color=cores_reg.get(rg, CINZA))))  # legenda sempre cheia
             fig.add_trace(go.Scatter(
                 x=sub["cardiologistas_sus_100mil"], y=sub["pct_sem_cardio"], mode="markers+text",
-                name=rg, text=sub["uf"], textposition=list(sub["pos"]),
+                name=rg, legendgroup=rg, showlegend=False, text=sub["uf"], textposition=list(sub["pos"]),
                 textfont=dict(color=NAVY, size=13, family="Inter, Segoe UI, sans-serif"),
                 marker=dict(size=sub["tam"], color=cores_reg.get(rg, CINZA), opacity=0.8,
                             symbol=["circle-open" if p else "circle" for p in sub["protegido"]],
@@ -630,8 +641,8 @@ with abas[2]:
                 customdata=sub[["pessoas", "texto"]], cliponaxis=False,
                 hovertemplate="<b>%{text}</b><br>%{x:.1f} cardiologistas SUS/100 mil<br>"
                               "%{customdata[1]} sem cardiologista<br>%{customdata[0]:,} pessoas<extra></extra>"))
-        fig.update_xaxes(title="Cardiologistas atendendo SUS por 100 mil hab.")
-        fig.update_yaxes(title="% sem consulta com cardiologista")
+        fig.update_xaxes(title="Cardiologistas SUS / 100 mil hab. (→ mais oferta)")
+        fig.update_yaxes(title="% sem cardiologista (↑ lacuna maior)")
         fig.add_vline(x=mx, line_dash="dot", line_color=CINZA)
         fig.add_hline(y=my, line_dash="dot", line_color=CINZA)
         xmin, xmax = d["cardiologistas_sus_100mil"].min(), d["cardiologistas_sus_100mil"].max()
@@ -639,12 +650,6 @@ with abas[2]:
         px_, py_ = (xmax - xmin) * 0.15 or 1, (ymax - ymin) * 0.2 or 2
         xr = [xmin - px_, xmax + px_]
         yr = [ymin - py_, min(103, ymax + py_)]
-        for x, y, txt, anc, va in [(0, 1.01, "↖ Pouca oferta, lacuna alta", "left", "bottom"),
-                                   (1, 1.01, "Boa oferta, lacuna alta → encaminhamento? ↗", "right", "bottom"),
-                                   (0, 0.01, "↙ Pouca oferta, lacuna menor", "left", "bottom"),
-                                   (1, 0.01, "Boa oferta, lacuna menor ↘", "right", "bottom")]:
-            fig.add_annotation(x=x, y=y, xref="paper", yref="paper", text=txt, showarrow=False, xanchor=anc,
-                               yanchor=va, font=dict(size=12, color="#5B6B7F"))
         layout(fig, 600)
         fig.update_layout(margin=dict(l=20, r=20, t=50, b=20))
         fig.update_xaxes(range=xr)
@@ -660,8 +665,9 @@ with abas[2]:
                         f'oferta e lacuna alta (ex.: DF), sugerindo que a organização do encaminhamento '
                         f'pós-alta e a forma de registro também importam.</div>', unsafe_allow_html=True)
         leia("cada bolha é um estado (tamanho = pessoas na coorte; passe o mouse para ver os valores). Bolha "
-             "vazada = posição no limite mínimo, porque o valor exato revelaria menos de 10 pessoas com cardiologista. As linhas pontilhadas são as medianas "
-             "e dividem o gráfico em quatro situações.")
+             "vazada = posição no limite mínimo, porque o valor exato revelaria menos de 10 pessoas com cardiologista. As linhas pontilhadas são as medianas: "
+             "no canto superior direito ficam estados com boa oferta e lacuna alta — sinal de que falta "
+             "encaminhamento, não só médico.")
         st.caption(f"Análise ecológica por UF: gera hipótese, não vale para o paciente individual. CNES "
                    f"Profissionais (CBO 225120, vínculo SUS), competência {oferta['competencia'].iloc[0]}; "
                    "população IBGE Censo 2022.")
@@ -714,7 +720,7 @@ with abas[3]:
         if r is not None:
             linhas.append(("Outros desenhos", "2ª internação ou seguintes", r["rr"], r["ic95_inf"],
                            r["ic95_sup"], False))
-    st.plotly_chart(forest(linhas, f"{expo}: risco relativo de reinternação por IC em 6 meses (IC 95%)"),
+    st.plotly_chart(forest(linhas, "Risco relativo de reinternação (IC 95%)"),
                     config=CONFIG)
     if expo == "Cardiologista":
         st.markdown(f'<div class="cartao"><b>Leitura:</b> na coorte corrigida, o sinal do cardiologista é '
