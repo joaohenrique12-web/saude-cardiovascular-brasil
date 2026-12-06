@@ -129,7 +129,10 @@ def ler(nome: str, texto_extra: tuple = ()) -> pd.DataFrame:
         return pd.DataFrame()
     df = pd.read_csv(caminho)
     for c in df.columns:
-        if c not in TEXTO and c not in texto_extra and df[c].dtype == object:
+        if c in TEXTO or c in texto_extra or c.startswith("prot_"):
+            continue
+        # pandas 3 lê texto como "str" (não "object"): converte tudo que não é número
+        if not pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c]):
             df[c] = pd.to_numeric(df[c], errors="coerce")  # "<10" vira vazio
     return df
 
