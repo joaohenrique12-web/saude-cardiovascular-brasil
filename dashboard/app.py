@@ -430,9 +430,13 @@ def forest(linhas, titulo, altura=None):
 with st.sidebar:
     st.markdown("### 🫀 CardioRadar")
     st.markdown("Painel do time **DataPulse** — Study-a-thon RWE Brasil 2026 (Dasa).")
-    st.markdown("**Pergunta (PICOT):** em adultos na 1ª internação por IC observada desde 2022 e já presentes "
-                "na base antes dela, quantos têm consulta especializada registrada em 3 meses após a alta e ela, "
-                "comparada à ausência de registro, associa-se a menos reinternação por IC nos 6 meses seguintes?")
+    st.markdown("**Pergunta de pesquisa:** após a 1ª alta por IC no SUS, quantos têm consulta especializada em "
+                "3 meses, e ela se associa a menos reinternação?\n\n"
+                "- **P:** adultos na 1ª internação por IC (CID I50) desde 2022, já na base antes dela\n"
+                "- **I:** consulta especializada registrada em 3 meses após a alta (exploratório: cardiologista)\n"
+                "- **C:** ausência desse registro\n"
+                "- **O:** reinternação por IC\n"
+                "- **T:** 6 meses após a janela de 3 meses")
     st.markdown("**Equipe:** " + EQUIPE.replace(" · ", ", "))
     st.markdown("---")
     st.markdown("**Como navegar**\n\n"
