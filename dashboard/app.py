@@ -35,7 +35,20 @@ st.set_page_config(page_title="CardioRadar · IC no SUS", page_icon="🫀", layo
 # ----------------------------------------------------------------------------
 st.markdown(f"""
 <style>
-.block-container {{padding-top: 1.2rem; padding-bottom: 2rem; max-width: 1350px;}}
+.block-container {{padding-top: 1.2rem; padding-bottom: 2rem; max-width: 100%;
+                   padding-left: 2.5rem; padding-right: 2.5rem;}}
+.pratica {{display: grid; grid-template-columns: 1fr 1fr; gap: 28px; background: #FFF6F3;
+           border-left: 5px solid {CORAL}; border-radius: 16px; padding: 18px 24px; margin: 22px 0 8px;
+           font-size: 1rem; line-height: 1.55; color: {NAVY};}}
+.pratica .tit {{font-size: .78rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+                color: {CORAL}; margin-bottom: 6px;}}
+.hl {{background: white; border-radius: 16px; padding: 20px 22px; height: 100%;
+      border-top: 5px solid {NAVY}; box-shadow: 0 2px 10px rgba(11,27,61,.06);}}
+.hl.c {{border-top-color: {CORAL};}}
+.hl .n {{font-size: clamp(1.8rem, 2.6vw, 2.6rem); font-weight: 800; color: {NAVY}; line-height: 1.05;
+         white-space: nowrap;}}
+.hl.c .n {{color: {CORAL};}}
+.hl .t {{font-size: 1rem; color: {NAVY}; margin-top: 10px; line-height: 1.45;}}
 .banner {{background: radial-gradient(circle at 85% 30%, #1E3A7A 0%, rgba(30,58,122,0) 45%),
                        linear-gradient(120deg, {NAVY} 0%, #0F2150 100%);
           color: white; border-radius: 20px; padding: 28px 34px; margin-bottom: 18px;
@@ -56,6 +69,8 @@ st.markdown(f"""
 .banner .radar .num {{font-size: 1.9rem; font-weight: 800; color: {CORAL}; line-height: 1;}}
 .banner .radar .rot {{font-size: .78rem; color: #C9D6E8; line-height: 1.3;}}
 @media (max-width: 900px) {{
+  .pratica {{grid-template-columns: 1fr; gap: 14px;}}
+  .block-container {{padding-left: 1rem; padding-right: 1rem;}}
   .banner {{grid-template-columns: 1fr;}}
   .banner .radar {{flex-direction: row; justify-content: flex-start; gap: 14px; text-align: left;}}
   .banner .radar svg {{width: 64px; height: 64px;}}
@@ -133,6 +148,12 @@ def kpi(col, valor, rotulo, nota="", destaque=False):
     col.markdown(f'<div class="kpi {"destaque" if destaque else ""}"><div class="valor">{valor}</div>'
                  f'<div class="rotulo">{rotulo}</div><div class="nota">{nota}</div></div>',
                  unsafe_allow_html=True)
+
+
+def pratica(encontramos, significa):
+    st.markdown(f'<div class="pratica"><div><div class="tit">O que encontramos</div>{encontramos}</div>'
+                f'<div><div class="tit">O que isso significa na prática</div>{significa}</div></div>',
+                unsafe_allow_html=True)
 
 
 def leia(texto):
@@ -454,7 +475,8 @@ st.markdown(
     '</div>', unsafe_allow_html=True)
 
 abas = st.tabs(["📌 Visão geral", "📡 Lacuna", "🏥 Oferta × lacuna", "🔬 Associação",
-                "🧭 Seleção da coorte", "🗓️ Planejamento", "🤖 Análises avançadas", "⚠️ Método"])
+                "🧭 Seleção da coorte", "🗓️ Planejamento", "🤖 Análises avançadas", "⚠️ Método",
+                "✅ Conclusões"])
 
 # ----------------------------------------------------------------------------
 # 1. Visão geral
@@ -662,12 +684,20 @@ with abas[1]:
                 st.plotly_chart(fig, config=CONFIG)
     st.caption("Diferenças podem refletir acesso, necessidade clínica, forma de registro (consultas em BPA "
                "consolidado não aparecem) e cobertura da base — não são ranking de qualidade do cuidado.")
+    if t_cons is not None and t_card is not None:
+        pratica(f"Só <b>{br(t_cons['ate_1m_pct'])}%</b> têm consulta especializada registrada no mês seguinte à "
+                f"alta (cardiologista: {br(t_card['ate_1m_pct'])}%); em 12 meses, {br(t_cons['ate_12m_pct'])}%. "
+                "A lacuna varia entre regiões e grupos, e a teleconsulta quase não é usada"
+                + (f" ({br(tele_pct)}% das consultas)." if tele_pct is not None else "."),
+                "A maioria sai da 1ª internação sem retorno especializado registrado justamente no período de "
+                "maior risco de reinternar. Acompanhar este indicador por estado mostra onde agir primeiro. "
+                "<i>Ausência de registro não prova ausência de cuidado</i>: a atenção primária não aparece na base.")
 
 # ----------------------------------------------------------------------------
 # 3. Oferta × lacuna
 # ----------------------------------------------------------------------------
 with abas[2]:
-    st.markdown("#### Faltam cardiologistas ou falta encaminhamento?")
+    st.markdown("#### Onde há mais cardiologistas no SUS, a lacuna é menor?")
     if oferta.empty:
         st.info("Rode scripts/cardiologistas_uf.py para gerar esta análise.")
     else:
@@ -719,15 +749,22 @@ with abas[2]:
             st.markdown(f'<div class="cartao"><b>Correlação de Spearman: ρ = {br(rho_oferta, 2)} '
                         f'(p = {br(p, 3)}, {n_uf_oferta} UFs com ≥30 pessoas)</b> — onde há mais cardiologistas '
                         f'no SUS por habitante, menos pessoas ficam sem cardiologista. Mas há estados com boa '
-                        f'oferta e lacuna alta (ex.: DF), sugerindo que a organização do encaminhamento '
-                        f'pós-alta e a forma de registro também importam.</div>', unsafe_allow_html=True)
+                        f'oferta e lacuna alta (ex.: DF): a oferta sozinha não explica a lacuna. Outros fatores, '
+                        f'como a organização do acesso pós-alta e a forma de registro, podem pesar — '
+                        f'<b>hipótese</b>, não testada aqui.</div>', unsafe_allow_html=True)
         leia("cada bolha é um estado (tamanho = pessoas na coorte; passe o mouse para ver os valores). Bolha "
              "vazada = posição no limite mínimo, porque o valor exato revelaria menos de 10 pessoas com cardiologista. As linhas pontilhadas são as medianas: "
-             "no canto superior direito ficam estados com boa oferta e lacuna alta — sinal de que falta "
-             "encaminhamento, não só médico.")
+             "no canto superior direito ficam estados com boa oferta e lacuna alta — a oferta de médicos, "
+             "sozinha, não explica a lacuna.")
         st.caption(f"Análise ecológica por UF: gera hipótese, não vale para o paciente individual. CNES "
                    f"Profissionais (CBO 225120, vínculo SUS), competência {oferta['competencia'].iloc[0]}; "
                    "população IBGE Censo 2022.")
+        pratica("Estados com mais cardiologistas no SUS por habitante têm menos pessoas sem cardiologista"
+                + (f" (ρ = {br(rho_oferta, 2)})" if rho_oferta is not None else "")
+                + ", mas a relação não é perfeita: há estados com boa oferta e lacuna alta.",
+                "Ampliar a oferta pode ajudar onde faltam médicos, mas provavelmente não basta sozinha. Por ser "
+                "uma comparação entre estados, isto é <b>hipótese para investigar</b>, não conclusão sobre "
+                "pacientes.")
 
 # ----------------------------------------------------------------------------
 # 4. Associação
@@ -783,7 +820,8 @@ with abas[3]:
     st.plotly_chart(forest(linhas, "Risco relativo de reinternação (IC 95%)"),
                     config=CONFIG)
     if expo == "Cardiologista":
-        st.markdown(f'<div class="cartao"><b>Leitura:</b> na coorte corrigida, o sinal do cardiologista é '
+        st.markdown(f'<div class="cartao"><b>Leitura:</b> na coorte restrita a quem já estava na Nexus antes '
+                    f'da internação, o sinal do cardiologista é '
                     f'consistente em direção (<b>{faixa_txt}</b>, regressão e pareamento 1:1 em 5 sementes e '
                     f'1:2), mas impreciso e sensível ao método. Pode ser maior em quem <i>inicia</i> o '
                     f'acompanhamento após a alta — <b>hipótese</b> (intervalos sobrepostos, sem teste de '
@@ -793,6 +831,12 @@ with abas[3]:
                     'menos reinternação em nenhum desenho.</div>', unsafe_allow_html=True)
     leia("cada ponto é um risco relativo; a barra é o IC 95%. Se a barra cruza a linha tracejada (1), o "
          "resultado é inconclusivo. O quadrado coral é a análise principal.")
+    pratica(f"Ter cardiologista nos 3 meses após a 1ª alta aponta para menos reinternação em todas as análises "
+            f"(RR {faixa_txt}), mas <b>sem confirmação estatística na análise principal</b> "
+            f"({fmt(rr_cardio)}). Ter qualquer consulta especializada não se associou a menos reinternação.",
+            "Os dados <b>não permitem afirmar</b> que a consulta reduz reinternação. O sinal sugere uma possível "
+            "associação, que merece ser testada com desenho mais forte (por exemplo, dados com fração de "
+            "ejeção ou um estudo prospectivo).")
 
     with st.expander("Pareamento: equilíbrio (SMD), robustez e iniciar × manter"):
         if (RES / "pareamento_smd.png").exists():
@@ -913,10 +957,15 @@ with abas[4]:
             "RR_consulta": "RR consulta", "RR_cardio_1a": "RR cardiologista (1ª)",
             "RR_cardio_2a_ou_mais": "RR cardiologista (2ª+)", "episodios_2a_ou_mais": "Episódios 2ª+"}),
             hide_index=True)
-        leia("a lacuna (~81%) se mantém em todas as versões; o sinal do cardiologista enfraquece quando se "
-             "corrige a seleção (0,86 → 0,91) e fica sem significância.")
+        leia("a lacuna (~81%) se mantém em todas as versões; o sinal do cardiologista enfraquece quando a coorte "
+             "é restrita a quem já estava na base (0,86 → 0,91) e fica sem significância.")
     st.caption("A Nexus é enriquecida para quem usa cuidado especializado e tem menos idosos 80+ e menos "
                "Norte/Nordeste: os resultados valem para essa população, não para todo o SUS (Oliveira et al., 2026).")
+    pratica("A Nexus reúne ~7% das internações por IC do SUS (de ~1% a ~12% entre estados), e o modo como a "
+            "pessoa entra na base muda a comparação: restringir a quem já estava na base enfraquece o sinal do "
+            "cardiologista (0,86 → 0,91).",
+            "A <b>lacuna é robusta</b> a essas escolhas; a associação com reinternação, não. Por isso o achado "
+            "principal é a lacuna, e os resultados valem para a população da Nexus, não para todo o SUS.")
 
 # ----------------------------------------------------------------------------
 # 6. Planejamento (cenário, sem estimar efeito)
@@ -926,9 +975,10 @@ with abas[5]:
     st.info("Ferramenta de **planejamento de capacidade**. Não estima redução de internações nem economia "
             "— o estudo não demonstra efeito causal da consulta.")
     c1, c2 = st.columns(2)
+    FORMULA = "Consultas a mais por ano = altas/ano × (meta − cobertura atual) × consultas por pessoa. Altas/ano = pessoas da coorte na UF ÷ 33 meses × 12. Premissas: só altas captadas pela Nexus (~7% do SUS); cobertura atual = % com consulta com cardiologista em 3 meses; UFs com menos de 30 pessoas ficam de fora; não estima efeito sobre internações nem custos."
     meta = c1.slider("Meta: % de pessoas com consulta com cardiologista nos 3 meses pós-alta",
-                     0, 100, 50, step=5)
-    consultas_pp = c2.number_input("Consultas por pessoa na janela", 1, 6, 1)
+                     0, 100, 50, step=5, help=FORMULA)
+    consultas_pp = c2.number_input("Consultas por pessoa na janela", 1, 6, 1, help=FORMULA)
     base = lac_uf.rename(columns={"uf_residencia": "uf"}).dropna(subset=["pct_sem_cardio"])
     base = proteger(base[base["pessoas"] >= 30], "pct_sem_cardio")  # limite quando <10 com cardiologista
     base["altas_ano"] = base["pessoas"] / MESES_COORTE * 12
@@ -943,6 +993,13 @@ with abas[5]:
     kpi(k[1], f"{meta}%", "meta escolhida", "ajuste no controle acima", destaque=True)
     kpi(k[2], br(base["consultas_a_mais_ano"].sum(), 0), "consultas a mais por ano",
         "soma das UFs exibidas (altas captadas pela Nexus)")
+    with st.expander("ⓘ Como o cálculo é feito (fórmula e premissas)"):
+        st.markdown("**Consultas a mais por ano** = altas/ano × (meta − cobertura atual) × consultas por pessoa\n\n"
+                    "- **Altas/ano** = pessoas da coorte na UF ÷ 33 meses × 12\n"
+                    "- **Cobertura atual** = % com consulta com cardiologista nos 3 meses após a alta\n"
+                    "- UFs que já passam da meta contam zero; UFs com menos de 30 pessoas ficam de fora\n"
+                    "- Só as altas captadas pela Nexus (~7% das internações por IC do SUS): a demanda real é maior\n"
+                    "- Não estima redução de internações nem economia")
     st.write("")
     b = base.sort_values("consultas_a_mais_ano")
     fig = go.Figure(go.Bar(x=b["consultas_a_mais_ano"], y=b["uf"], orientation="h", marker_color=NAVY,
@@ -965,6 +1022,11 @@ with abas[5]:
                      "por_cardiologista": "Por cardiologista SUS/ano"}), hide_index=True)
     st.caption("Altas/ano = pessoas da coorte ÷ 33 meses × 12. \"≤\": limite usado quando o valor exato revelaria menos de 10 pessoas. Refere-se só às altas captadas pela Nexus "
                "(~7% das internações por IC do SUS); a demanda real é bem maior.")
+    pratica(f"Hoje {br(100 - pct_sem_cardio)}% têm consulta com cardiologista em 3 meses. Para chegar à meta de "
+            f"{meta}%, seriam cerca de <b>{br(base['consultas_a_mais_ano'].sum(), 0)} consultas a mais por ano</b> "
+            "só nas altas captadas pela Nexus.",
+            "É uma conta de capacidade para o gestor dimensionar agenda e teleconsulta por estado. Não promete "
+            "redução de internações, que o estudo não demonstrou.")
 
 # ----------------------------------------------------------------------------
 # 7. Análises avançadas
@@ -1036,6 +1098,14 @@ with abas[6]:
             leia("a AUC mede quanto o modelo separa quem reinterna de quem não reinterna; com dados "
                  "administrativos foi baixa. A linha coral mostra que a falta de cardiologista é quase igual "
                  "em todos os níveis de risco: o acompanhamento não é direcionado a quem tem mais risco.")
+            if not m_dec.empty and risco_sem_cardio is not None:
+                pratica(f"Prever quem vai reinternar com dados administrativos é difícil (AUC "
+                        f"{br(best['auc_teste'], 2)}), mas o risco varia: {br(d10['reint_observada'])}% no decil "
+                        f"de maior risco × {br(d1['reint_observada'])}% no de menor. Mesmo assim, "
+                        f"<b>{br(risco_sem_cardio, 0)}%</b> dos 20% de maior risco ficam sem cardiologista.",
+                        "Hoje o acompanhamento <b>não segue o risco</b>. Priorizar o retorno de quem tem mais risco "
+                        "(mais idade, UTI, internações prévias) é uma forma simples de usar melhor as vagas — "
+                        "a ser testada.")
     else:
         if m_perf.empty:
             st.info("Rode scripts/analises_mentor.py para gerar esta seção.")
@@ -1106,6 +1176,48 @@ sem inferência para todo o SUS.<br><br>
 [3] Hernandez AF et al. Relationship between early physician follow-up and 30-day readmission among Medicare
 beneficiaries hospitalized for heart failure. JAMA. 2010;303(17):1716-22.<br>
 [4] Oliveira JCB et al. Nexus. Pharmacoepidemiol Drug Saf. 2026;35(6):e70391.</div>""", unsafe_allow_html=True)
+
+# ----------------------------------------------------------------------------
+# 9. Conclusões e principais achados
+# ----------------------------------------------------------------------------
+with abas[8]:
+    st.markdown("#### Conclusões e principais achados")
+    hls = [
+        ("c", f"{round(pct_sem_consulta / 10):.0f} em 10",
+         f"ficam <b>sem consulta especializada registrada</b> nos 3 meses após a 1ª alta por IC "
+         f"({br(pct_sem_consulta)}%; sem cardiologista: {br(pct_sem_cardio)}%)."),
+        ("", f"{br(reg_min['pct_sem_consulta'])}–{br(reg_max['pct_sem_consulta'])}%" if reg_min is not None else "—",
+         "<b>A lacuna é desigual:</b> varia entre regiões e é menor onde há mais cardiologistas no SUS"
+         + (f" (ρ = {br(rho_oferta, 2)})." if rho_oferta is not None else ".")),
+        ("c", f"{br(risco_sem_cardio, 0)}%" if risco_sem_cardio is not None else "—",
+         "dos pacientes de <b>maior risco</b> ficam sem cardiologista: o acompanhamento não segue o risco."),
+        ("", f"RR {br(rr_cardio['rr'], 2)}" if rr_cardio is not None else "—",
+         f"<b>Possível associação</b> entre cardiologista e menos reinternação, <b>sem confirmação "
+         f"estatística</b> na análise principal ({fmt(rr_cardio)})."),
+    ]
+    cols = st.columns(4)
+    for col, (cl, n, t) in zip(cols, hls):
+        col.markdown(f'<div class="hl {cl}"><div class="n">{n}</div><div class="t">{t}</div></div>',
+                     unsafe_allow_html=True)
+    st.write("")
+    c1, c2 = st.columns(2)
+    with c1:
+        st.markdown(f"""<div class="cartao" style="border-left:5px solid {CORAL}"><h4>Implicações para o SUS</h4>
+• <b>Reavaliação em até 14 dias</b> após a 1ª alta por IC, como pede a diretriz.<br>
+• <b>Priorizar por risco</b>: quem tem mais risco de reinternar retorna primeiro.<br>
+• <b>Teleconsulta</b> onde faltam cardiologistas ou a fila passa do limite.<br>
+• <b>Monitorar</b> a lacuna por estado com este painel como indicador.</div>""", unsafe_allow_html=True)
+    with c2:
+        st.markdown("""<div class="cartao"><h4>Cuidados na leitura</h4>
+• Medimos consulta <b>registrada</b>: ausência de registro não é ausência de acompanhamento
+(atenção primária e consultas consolidadas não aparecem).<br>
+• A Nexus reúne ~7% das internações por IC do SUS: sem inferência para todo o SUS.<br>
+• Associação, não causalidade: o estudo não demonstra que a consulta reduz reinternação.</div>""",
+                    unsafe_allow_html=True)
+    pratica("A 1ª alta por IC é uma <b>janela perdida</b>: a maioria fica meses sem retorno especializado "
+            "registrado, de forma desigual entre estados e sem priorizar quem tem mais risco.",
+            "Garantir e priorizar o retorno precoce é uma meta clara e mensurável para a gestão. Se ele reduz "
+            "reinternação ainda precisa ser confirmado com estudos de desenho mais forte.")
 
 st.markdown('<div class="rodape">CardioRadar · Time DataPulse · Study-a-thon RWE Brasil 2026 · Dados agregados, '
             'grupos &lt; 10 pessoas suprimidos · Associação, não causalidade</div>', unsafe_allow_html=True)
