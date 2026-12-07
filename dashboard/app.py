@@ -274,27 +274,48 @@ def tabela_br(df: pd.DataFrame, casas: dict) -> pd.DataFrame:
     return df
 
 
-def posicoes_rotulos(x, y) -> list:
-    """Escolhe, para cada bolha, o lado do rótulo mais longe dos vizinhos (evita sobreposição)."""
+def posicoes_rotulos(x, y, rotulos=None, tamanhos=None, largura=330, altura=520) -> list:
+    """Escolhe o lado do rótulo de cada bolha minimizando sobreposição, simulando a tela
+    mais apertada (celular, ~300 x 470 px de área do gráfico); no computador sobra espaço."""
     x = np.asarray(x, float)
     y = np.asarray(y, float)
-    xs = (x - x.min()) / ((x.max() - x.min()) or 1)
-    ys = (y - y.min()) / ((y.max() - y.min()) or 1)
-    opcoes = {"top center": (0, 0.05), "bottom center": (0, -0.05),
-              "middle right": (0.05, 0), "middle left": (-0.05, 0)}
-    ocupados = list(zip(xs, ys))
-    escolha = []
-    for i in range(len(xs)):
-        melhor, dist = "top center", -1
-        for nome, (dx, dy) in opcoes.items():
-            px_, py_ = xs[i] + dx, ys[i] + dy
-            d = min((((px_ - a) ** 2 + (py_ - b) ** 2) ** 0.5 for j, (a, b) in enumerate(ocupados)
-                     if j != i), default=1)
-            if d > dist:
-                melhor, dist = nome, d
-        escolha.append(melhor)
-        dx, dy = opcoes[melhor]
-        ocupados.append((xs[i] + dx, ys[i] + dy))
+    n = len(x)
+    rotulos = list(rotulos) if rotulos is not None else ["XX"] * n
+    tamanhos = np.asarray(tamanhos, float) if tamanhos is not None else np.full(n, 14.0)
+    px = (x - x.min()) / ((x.max() - x.min()) or 1) * largura
+    py = (1 - (y - y.min()) / ((y.max() - y.min()) or 1)) * altura
+    caixas_bolhas = [(px[i] - tamanhos[i] / 2, py[i] - tamanhos[i] / 2, px[i] + tamanhos[i] / 2,
+                      py[i] + tamanhos[i] / 2) for i in range(n)]
+    opcoes = ["middle right", "top center", "middle left", "bottom center",
+              "top right", "top left", "bottom right", "bottom left"]
+
+    def caixa(i, pos):
+        w, h, r = 8.5 * len(str(rotulos[i])), 16, tamanhos[i] / 2 + 3
+        cx, cy = px[i], py[i]
+        dx = (r + w / 2) if "right" in pos else (-(r + w / 2) if "left" in pos else 0)
+        dy = -(r + h / 2) if pos.startswith("top") else ((r + h / 2) if pos.startswith("bottom") else 0)
+        return (cx + dx - w / 2, cy + dy - h / 2, cx + dx + w / 2, cy + dy + h / 2)
+
+    def sobre(a, b):
+        return max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+
+    # mais vizinhos primeiro: quem está no aperto escolhe antes
+    vizinhos = [sum(1 for j in range(n) if j != i and abs(px[i] - px[j]) < 45 and abs(py[i] - py[j]) < 30)
+                for i in range(n)]
+    ordem = sorted(range(n), key=lambda i: -vizinhos[i])
+    colocadas, escolha = [], [None] * n
+    for i in ordem:
+        melhor, custo = None, None
+        for k, pos in enumerate(opcoes):
+            c = caixa(i, pos)
+            fora = max(0, -c[0]) + max(0, c[2] - largura - 20) + max(0, -c[1] - 10) + max(0, c[3] - altura - 10)
+            sc = (sum(sobre(c, o) for o in colocadas)
+                  + sum(sobre(c, b) for j, b in enumerate(caixas_bolhas) if j != i) * 0.7
+                  + fora * 40 + k * 0.5)
+            if custo is None or sc < custo:
+                melhor, custo = pos, sc
+        escolha[i] = melhor
+        colocadas.append(caixa(i, melhor))
     return escolha
 
 
@@ -654,12 +675,12 @@ with abas[2]:
         d = d[d["pessoas"] >= 30].dropna(subset=["pct_sem_cardio"])
         d["pct_real"] = d["pct_sem_cardio"]  # correlação usa o valor exato; o gráfico, o protegido
         d = proteger(d, "pct_sem_cardio")
-        d["pos"] = posicoes_rotulos(d["cardiologistas_sus_100mil"], d["pct_sem_cardio"])
         mx, my = d["cardiologistas_sus_100mil"].median(), d["pct_sem_cardio"].median()
         cores_reg = {"Norte": AZUL, "Nordeste": CORAL, "Sudeste": NAVY, "Sul": VERDE,
                      "Centro-Oeste": "#B9770E"}
         pmax = d["pessoas"].max()
         d["tam"] = 12 + 26 * (d["pessoas"] / pmax) ** 0.5
+        d["pos"] = posicoes_rotulos(d["cardiologistas_sus_100mil"], d["pct_sem_cardio"], d["uf"], d["tam"])
         fig = go.Figure()
         for rg, sub in d.groupby("regiao"):
             fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=rg, legendgroup=rg,
@@ -667,7 +688,7 @@ with abas[2]:
             fig.add_trace(go.Scatter(
                 x=sub["cardiologistas_sus_100mil"], y=sub["pct_sem_cardio"], mode="markers+text",
                 name=rg, legendgroup=rg, showlegend=False, text=sub["uf"], textposition=list(sub["pos"]),
-                textfont=dict(color=NAVY, size=13, family="Inter, Segoe UI, sans-serif"),
+                textfont=dict(color=NAVY, size=12, family="Inter, Segoe UI, sans-serif"),
                 marker=dict(size=sub["tam"], color=cores_reg.get(rg, CINZA), opacity=0.8,
                             symbol=["circle-open" if p else "circle" for p in sub["protegido"]],
                             line=dict(color=[cores_reg.get(rg, CINZA) if p else "white" for p in sub["protegido"]],
@@ -675,7 +696,7 @@ with abas[2]:
                 customdata=sub[["pessoas", "texto"]], cliponaxis=False,
                 hovertemplate="<b>%{text}</b><br>%{x:.1f} cardiologistas SUS/100 mil<br>"
                               "%{customdata[1]} sem cardiologista<br>%{customdata[0]:,} pessoas<extra></extra>"))
-        fig.update_xaxes(title="Cardiologistas SUS / 100 mil hab. (→ mais oferta)")
+        fig.update_xaxes(title="Cardiologistas SUS por 100 mil hab. →")
         fig.update_yaxes(title="% sem cardiologista (↑ lacuna maior)")
         fig.add_vline(x=mx, line_dash="dot", line_color=CINZA)
         fig.add_hline(y=my, line_dash="dot", line_color=CINZA)
@@ -684,8 +705,8 @@ with abas[2]:
         px_, py_ = (xmax - xmin) * 0.15 or 1, (ymax - ymin) * 0.2 or 2
         xr = [xmin - px_, xmax + px_]
         yr = [ymin - py_, min(103, ymax + py_)]
-        layout(fig, 600)
-        fig.update_layout(margin=dict(l=20, r=20, t=50, b=20))
+        layout(fig, 680)
+        fig.update_layout(margin=dict(l=10, r=10, t=30, b=10))
         fig.update_xaxes(range=xr)
         fig.update_yaxes(range=yr)
         st.plotly_chart(fig, config=CONFIG)
@@ -840,15 +861,21 @@ with abas[4]:
                 unsafe_allow_html=True)
     if not fluxo.empty:
         f = fluxo.copy()
-        fig = go.Figure(go.Bar(x=f["restantes"], y=f["etapa"].str[:1].str.upper() + f["etapa"].str[1:],
+        curtos = {"Índices elegíveis": "Elegíveis: 1ª internação por IC, alta com vida",
+                  "idade": "Idade 18 a 110 anos", "óbito": "Sem óbito hospitalar até o marco",
+                  "internado": "Não internado no marco", "SIA": "Já na base antes da internação"}
+        f["rot"] = [next((v for k, v in curtos.items() if k.lower() in str(e).lower()), str(e)) for e in f["etapa"]]
+        fig = go.Figure(go.Bar(x=f["restantes"], y=f["rot"],
                                orientation="h", marker_color=[CINZA] * (len(f) - 1) + [CORAL],
                                text=[f"{br(v, 0)}  (−{br(e, 0)})" if e else br(v, 0)
                                      for v, e in zip(f["restantes"], f["excluidos"])],
-                               textposition="inside", insidetextanchor="end",
-                               textfont=dict(color="white", size=14)))
-        layout(fig, 70 + 52 * len(f), title="Fluxo da coorte (STROBE)", showlegend=False)
+                               textposition="inside", insidetextanchor="end", cliponaxis=False,
+                               insidetextfont=dict(color="white", size=13)))
+        layout(fig, 70 + 52 * len(f), title="Fluxo da coorte (STROBE)", showlegend=False,
+               uniformtext=dict(minsize=11, mode="show"))
         fig.update_yaxes(autorange="reversed")
-        fig.update_xaxes(title="Pessoas")
+        fig.update_xaxes(title="Pessoas", tickvals=[0, 10000, 20000], ticktext=["0", "10 mil", "20 mil"],
+                         tickangle=0)
         fig.update_layout(margin=dict(l=20, r=20, t=40, b=20))
         st.plotly_chart(fig, config=CONFIG)
     c1, c2 = st.columns([1, 1.2])
