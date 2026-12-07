@@ -1,6 +1,6 @@
 # CardioRadar 🫀
 
-**A lacuna de acompanhamento após a 1ª internação por insuficiência cardíaca no SUS**
+**Acompanhamento especializado de pacientes com insuficiência cardíaca após a primeira internação no SUS**
 
 Study-a-thon RWE Brasil 2026 (Dasa) · Time **DataPulse**
 Yvna Rosa · Silvia Brandão · Jecika Lilia Saito · João Henrique
@@ -9,14 +9,16 @@ Yvna Rosa · Silvia Brandão · Jecika Lilia Saito · João Henrique
 
 ---
 
-## Pergunta (PICOT)
+## Pergunta de pesquisa
+
+**Após a 1ª alta por IC no SUS, quantos têm consulta especializada em 3 meses, e ela se associa a menos reinternação?**
 
 | | |
 |---|---|
-| **P** | Adultos com alta da 1ª internação por insuficiência cardíaca (CID I50), jul/2022–mar/2025 |
-| **I** | Consulta especializada (e, em análise exploratória, com cardiologista) nos 3 meses após o mês da alta |
-| **C** | Nenhuma consulta especializada registrada |
-| **O** | Proporção sem acompanhamento; nova internação por IC |
+| **P** | Adultos na 1ª internação por IC (CID I50) observada desde 2022, alta entre jul/2022 e mar/2025, já presentes na base antes dela |
+| **I** | Consulta especializada registrada nos 3 meses após o mês da alta (exploratório: com cardiologista) |
+| **C** | Ausência desse registro |
+| **O** | Reinternação por IC |
 | **T** | 6 meses após o fim da janela de 3 meses (*landmark*) |
 
 ## Principais resultados (coorte de 17.885 pessoas)
@@ -26,7 +28,7 @@ Yvna Rosa · Silvia Brandão · Jecika Lilia Saito · João Henrique
 - A lacuna varia de 73,5% (Sul) a 90,6% (Centro-Oeste). Onde há mais cardiologistas no SUS por habitante, menos pessoas ficam sem cardiologista (Spearman ρ = −0,47; 23 UFs).
 - Teleconsulta: apenas 1,6% das consultas após a alta.
 - Entre os 20% de maior risco previsto de reinternação, 88% ficaram sem cardiologista.
-- Reinternação por IC em 6 meses: 13,2%. Consulta especializada em geral: RR 0,98 (0,88–1,08). Cardiologista: sinal consistente em direção (RR 0,83–0,93 entre regressão e pareamento), mas impreciso — **exploratório**.
+- Reinternação por IC em 6 meses: 13,2%. Consulta especializada em geral: RR 0,98 (0,88–1,08). Cardiologista: RR 0,91 (0,80–1,04) na análise principal; direção favorável em todos os métodos (0,83–0,93), mas **sem confirmação estatística** — possível associação, exploratória.
 
 > Associação, não causalidade. Ausência de registro não comprova ausência de cuidado.
 
