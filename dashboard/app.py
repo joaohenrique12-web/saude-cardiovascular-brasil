@@ -516,8 +516,14 @@ with abas[0]:
         fig = go.Figure()
         for cat, cor in cor_cat.items():
             s = w[w["cat"] == cat]
-            fig.add_trace(go.Scatter(x=s["x"], y=s["y"], mode="markers", name=f"{cat} ({len(s)})",
-                                     marker=dict(symbol="square", size=26, color=cor),
+            # quadrados como formas em coordenadas do gráfico: escalam com a tela (não se fundem)
+            for x_, y_ in zip(s["x"], s["y"]):
+                fig.add_shape(type="rect", x0=x_ - 0.42, x1=x_ + 0.42, y0=y_ - 0.42, y1=y_ + 0.42,
+                              fillcolor=cor, line_width=0, layer="below")
+            fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=f"{cat} ({len(s)})",
+                                     marker=dict(symbol="square", size=14, color=cor)))
+            fig.add_trace(go.Scatter(x=s["x"], y=s["y"], mode="markers", showlegend=False,
+                                     marker=dict(symbol="square", size=18, color=cor, opacity=0),
                                      hovertemplate=f"{cat}: {len(s)} de 100<extra></extra>"))
         layout(fig, 430)
         fig.update_xaxes(visible=False, range=[-0.6, 9.6])
