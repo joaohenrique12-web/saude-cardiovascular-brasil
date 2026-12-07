@@ -36,18 +36,36 @@ st.set_page_config(page_title="CardioRadar · IC no SUS", page_icon="🫀", layo
 st.markdown(f"""
 <style>
 .block-container {{padding-top: 1.2rem; padding-bottom: 2rem; max-width: 1350px;}}
-.banner {{background: {NAVY}; color: white; border-radius: 18px; padding: 26px 32px 22px 32px;
-          margin-bottom: 18px; position: relative; overflow: hidden;}}
-.banner .tag {{color: {CORAL}; font-weight: 700; letter-spacing: .08em; font-size: .78rem;}}
-.banner h1 {{color: white; margin: 4px 0 6px 0; font-size: 2.6rem; line-height: 1.1;}}
-.banner .sub {{color: #DCE6F2; font-size: 1.12rem; max-width: 900px;}}
-.banner .autores {{color: #AFC0D6; font-size: .85rem; margin-top: 12px;}}
-.banner .onda {{position: absolute; right: 28px; bottom: 22px; display: flex; gap: 4px; align-items: center;}}
-.banner .onda span {{display: block; width: 3px; background: #8FB8E8; border-radius: 2px;}}
+.banner {{background: radial-gradient(circle at 85% 30%, #1E3A7A 0%, rgba(30,58,122,0) 45%),
+                       linear-gradient(120deg, {NAVY} 0%, #0F2150 100%);
+          color: white; border-radius: 20px; padding: 28px 34px; margin-bottom: 18px;
+          display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 28px; align-items: center;
+          box-shadow: 0 8px 28px rgba(11,22,64,.18); position: relative; overflow: hidden;}}
+.banner::after {{content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: {CORAL};}}
+.banner .tag {{display: inline-block; color: white; background: rgba(232,83,58,.9); font-weight: 700;
+               letter-spacing: .08em; font-size: .72rem; padding: 4px 10px; border-radius: 999px;}}
+.banner h1 {{color: white; margin: 10px 0 6px 0; font-size: 2.7rem; line-height: 1.05; padding: 0;}}
+.banner .sub {{color: #DCE6F2; font-size: 1.1rem; line-height: 1.45; max-width: 820px;}}
+.banner .chips {{display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px;}}
+.banner .chips span {{background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.16);
+                      color: #E8EEF7; font-size: .8rem; padding: 4px 10px; border-radius: 999px;}}
+.banner .autores {{color: #C9D6E8; font-size: .86rem; margin-top: 14px;}}
+.banner .inst {{color: #8FA6C4; font-size: .74rem; margin-top: 2px;}}
+.banner .radar {{display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;}}
+.banner .radar svg {{width: 150px; height: 150px;}}
+.banner .radar .num {{font-size: 1.9rem; font-weight: 800; color: {CORAL}; line-height: 1;}}
+.banner .radar .rot {{font-size: .78rem; color: #C9D6E8; line-height: 1.3;}}
+@media (max-width: 900px) {{
+  .banner {{grid-template-columns: 1fr;}}
+  .banner .radar {{flex-direction: row; justify-content: flex-start; gap: 14px; text-align: left;}}
+  .banner .radar svg {{width: 64px; height: 64px;}}
+}}
 .kpi {{background: white; border-radius: 16px; padding: 18px 20px; height: 100%;
        box-shadow: 0 2px 10px rgba(11,22,64,.07); border-top: 5px solid {NAVY};}}
 .kpi.destaque {{border-top-color: {CORAL};}}
-.kpi .valor {{font-size: 2.3rem; font-weight: 800; color: {NAVY}; line-height: 1.05;}}
+.kpi .valor {{font-size: clamp(1.6rem, 2.4vw, 2.3rem); font-weight: 800; color: {NAVY}; line-height: 1.05;
+             white-space: nowrap;}}
+.kpi {{overflow-wrap: normal; word-break: normal; hyphens: auto;}}
 .kpi.destaque .valor {{color: {CORAL};}}
 .kpi .rotulo {{font-size: .95rem; font-weight: 600; color: {NAVY}; margin-top: 4px;}}
 .kpi .nota {{font-size: .8rem; color: #5B6B7F; margin-top: 6px;}}
@@ -78,10 +96,10 @@ div[data-testid="stPlotlyChart"] {{background: white; border-radius: 16px; paddi
                                    box-shadow: 0 2px 10px rgba(11,22,64,.07);}}
 .rodape {{color: #5B6B7F; font-size: .8rem; text-align: center; margin-top: 30px;}}
 @media (max-width: 640px) {{
-  .banner {{padding: 20px 20px 18px 20px;}}
+  .banner {{padding: 22px 20px 20px 24px; gap: 16px;}}
   .banner h1 {{font-size: 2rem;}}
-  .banner .sub {{font-size: 1rem;}}
-  .banner .onda {{display: none;}}
+  .banner .sub {{font-size: .98rem;}}
+  .banner .chips span {{font-size: .74rem;}}
   .kpi .valor {{font-size: 1.9rem;}}
   .mensagem .texto {{font-size: 1.05rem;}}
 }}
@@ -370,8 +388,9 @@ def forest(linhas, titulo, altura=None):
 with st.sidebar:
     st.markdown("### 🫀 CardioRadar")
     st.markdown("Painel do time **DataPulse** — Study-a-thon RWE Brasil 2026 (Dasa).")
-    st.markdown("**Pergunta (PICOT):** em adultos com alta da 1ª internação por IC, quantos têm consulta "
-                "especializada registrada em 3 meses e ela se associa a menos reinternação por IC em 6 meses?")
+    st.markdown("**Pergunta (PICOT):** em adultos na 1ª internação por IC observada desde 2022 e já presentes "
+                "na base antes dela, quantos têm consulta especializada registrada em 3 meses após a alta e ela, "
+                "comparada à ausência de registro, associa-se a menos reinternação por IC nos 6 meses seguintes?")
     st.markdown("**Equipe:** " + EQUIPE.replace(" · ", ", "))
     st.markdown("---")
     st.markdown("**Como navegar**\n\n"
@@ -387,17 +406,31 @@ with st.sidebar:
 # ----------------------------------------------------------------------------
 # Cabeçalho
 # ----------------------------------------------------------------------------
-onda = "".join(f'<span style="height:{h}px"></span>' for h in
-               [10, 18, 26, 14, 30, 22, 12, 34, 20, 16, 28, 38, 18, 24, 12, 30, 20, 14, 26, 10])
-st.markdown(f"""
-<div class="banner">
-  <div class="tag">STUDY-A-THON 2026 · TIME DATAPULSE</div>
-  <h1>CardioRadar</h1>
-  <div class="sub">A lacuna de acompanhamento após a 1ª internação por insuficiência cardíaca no SUS
-  — coorte Nexus, 2022–2025.</div>
-  <div class="autores">{EQUIPE}</div>
-  <div class="onda">{onda}</div>
-</div>""", unsafe_allow_html=True)
+radar_svg = (
+    '<svg viewBox="0 0 160 160" role="img" aria-label="Radar">'
+    '<circle cx="80" cy="80" r="74" fill="none" stroke="rgba(143,184,232,.25)" stroke-width="1.5"/>'
+    '<circle cx="80" cy="80" r="52" fill="none" stroke="rgba(143,184,232,.25)" stroke-width="1.5"/>'
+    '<circle cx="80" cy="80" r="30" fill="none" stroke="rgba(143,184,232,.25)" stroke-width="1.5"/>'
+    '<path d="M80 80 L80 6 A74 74 0 0 1 144 43 Z" fill="rgba(232,83,58,.18)"/>'
+    '<polyline points="8,86 46,86 56,86 63,66 71,106 79,40 88,112 96,86 112,86 152,86" fill="none" '
+    'stroke="#E8533A" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>'
+    '<circle cx="80" cy="80" r="3.5" fill="white"/></svg>')
+oito = round(pct_sem_consulta / 10)
+st.markdown(
+    '<div class="banner"><div>'
+    '<span class="tag">STUDY-A-THON 2026 · TIME DATAPULSE</span>'
+    '<h1>CardioRadar</h1>'
+    '<div class="sub">A lacuna de acompanhamento após a 1ª internação por insuficiência cardíaca no SUS.</div>'
+    f'<div class="chips"><span>{br(N, 0)} pessoas</span><span>Coorte Nexus · SIA + SIH</span>'
+    '<span>Altas jul/2022 – mar/2025</span><span>Dados agregados</span></div>'
+    '<div class="autores">Yvna Rosa<sup>1</sup> · Silvia Brandão<sup>2</sup> · Jecika Lilia Saito<sup>1</sup>'
+    ' · João Henrique<sup>1</sup></div>'
+    '<div class="inst"><sup>1</sup>FIAP – Faculdade de Informática e Administração Paulista, São Paulo, SP'
+    ' &nbsp;·&nbsp; <sup>2</sup>Dihol Produtos Hospitalares Ltda.</div>'
+    '</div>'
+    f'<div class="radar">{radar_svg}<div><div class="num">{oito} em 10</div>'
+    '<div class="rot">sem consulta especializada<br>nos 3 meses após a alta</div></div></div>'
+    '</div>', unsafe_allow_html=True)
 
 abas = st.tabs(["📌 Visão geral", "📡 Lacuna", "🏥 Oferta × lacuna", "🔬 Associação",
                 "🧭 Seleção da coorte", "🗓️ Planejamento", "🤖 Análises avançadas", "⚠️ Método"])
@@ -569,7 +602,8 @@ with abas[1]:
         alvo = st.container()
     with alvo:
         fig = go.Figure(go.Bar(x=t[indicador], y=t["rotulo"], orientation="h",
-                               marker=dict(color=t[indicador], colorscale=["#FDE7E2", CORAL, "#8E1F0F"],
+                               marker=dict(color=t[indicador] if len(t) > 3 else CORAL,  # poucos grupos: cor única
+                                           colorscale=["#FDE7E2", CORAL, "#8E1F0F"],
                                            pattern=dict(shape=["/" if p else "" for p in t["protegido"]],
                                                         fgcolor="white", size=6)),
                                text=t["texto"], textposition="outside", customdata=t[["texto"]],
@@ -677,10 +711,13 @@ with abas[2]:
 # ----------------------------------------------------------------------------
 with abas[3]:
     st.markdown("#### A consulta após a alta está associada a menos reinternação por IC em 6 meses?")
-    st.markdown('<div class="cartao"><b>P</b> adultos com alta da 1ª internação por IC · '
-                '<b>I</b> consulta especializada nos 3 meses após o mês da alta · '
-                '<b>C</b> nenhuma consulta registrada · <b>O</b> nova internação com CID principal I50 · '
-                '<b>T</b> 6 meses após o marco (landmark)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="cartao"><b>P</b> adultos na 1ª internação por IC (CID I50) observada desde 2022, '
+                'alta entre jul/2022 e mar/2025, já presentes na base antes da internação · '
+                '<b>I</b> consulta especializada registrada nos 3 meses após o mês da alta '
+                '(exploratório: com cardiologista) · '
+                '<b>C</b> sem essa consulta registrada (para o cardiologista: sem cardiologista) · '
+                '<b>O</b> nova internação com CID principal I50 · '
+                '<b>T</b> nos 6 meses após o fim da janela de 3 meses (landmark)</div>', unsafe_allow_html=True)
     expo = st.radio("Exposição", ["Cardiologista", "Consulta especializada"], horizontal=True)
     col_rr = "RR_cardio_1a" if expo == "Cardiologista" else "RR_consulta"
     nomes_v = {"V0": "Coorte original (sem correção)", "V1 ": "Principal: entrada na base antes da internação",

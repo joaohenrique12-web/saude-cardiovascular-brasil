@@ -5,7 +5,7 @@
 Study-a-thon RWE Brasil 2026 (Dasa) · Time **DataPulse**
 Yvna Rosa · Silvia Brandão · Jecika Lilia Saito · João Henrique
 
-📊 **Painel interativo:** [LINK DO STREAMLIT]
+📊 **Painel interativo:** [cardioradar.streamlit.app](https://cardioradar.streamlit.app)
 
 ---
 
