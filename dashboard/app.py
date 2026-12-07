@@ -502,33 +502,35 @@ with abas[0]:
                    "alta. Ausência de registro não comprova ausência de cuidado.")
     with col_b:
         st.markdown("#### Principais achados")
-        a2 = (f"só {br(t_cons['ate_1m_pct'])}% são vistos no mês seguinte à alta (cardiologista "
-              f"{br(t_card['ate_1m_pct'])}%); em 12 meses, {br(t_cons['ate_12m_pct'])}% e "
-              f"{br(t_card['ate_12m_pct'])}%.") if t_cons is not None and t_card is not None else ""
-        a3 = (f"de {br(reg_min['pct_sem_consulta'])}% ({reg_min['regiao']}) a "
-              f"{br(reg_max['pct_sem_consulta'])}% ({reg_max['regiao']}) sem consulta")
-        if rho_oferta is not None:
-            a3 += (f"; onde há mais cardiologistas no SUS, menos pessoas ficam sem cardiologista "
-                   f"(ρ = {br(rho_oferta, 2)}, {n_uf_oferta} UFs).")
-        a4 = f"só {br(tele_pct)}% das consultas após a alta." if tele_pct is not None else ""
-        a5 = (f"entre os 20% de maior risco previsto, {br(risco_sem_cardio, 0)}% ficaram sem cardiologista."
-              if risco_sem_cardio is not None else "")
-        st.markdown(f"""<div class="cartao">
-<div class="achado"><div class="num c">1</div><div><b>Grande lacuna:</b> {br(pct_sem_consulta)}% sem consulta
-especializada e {br(pct_sem_cardio)}% sem cardiologista nos 3 meses após a alta.</div></div>
-<div class="achado"><div class="num c">2</div><div><b>Longe dos 7–14 dias da diretriz:</b> {a2}</div></div>
-<div class="achado"><div class="num">3</div><div><b>Desigual entre regiões:</b> {a3}</div></div>
-<div class="achado"><div class="num">4</div><div><b>Teleconsulta quase não é usada:</b> {a4}</div></div>
-<div class="achado"><div class="num">5</div><div><b>O acompanhamento não segue o risco:</b> {a5}</div></div>
-<div class="achado"><div class="num">6</div><div><b>Reinternação:</b> consulta em geral RR {fmt(rr_cons)};
-cardiologista consistente em direção ({faixa_txt} na coorte corrigida), mas impreciso.
-<span class="pill exp">exploratório</span></div></div>
-<div style="font-size:.8rem;color:#5B6B7F;margin-top:8px">RR &lt; 1 = menos reinternação.
-Associação, não causalidade.</div></div>""", unsafe_allow_html=True)
+        g1 = st.columns(2)
+        kpi(g1[0], f"{br(risco_sem_cardio, 0)}%" if risco_sem_cardio is not None else "—",
+            "sem cardiologista no grupo de maior risco", "20% com maior risco previsto de reinternar",
+            destaque=True)
+        kpi(g1[1], f"{br(tele_pct)}%" if tele_pct is not None else "—", "das consultas por teleconsulta",
+            "nos 12 meses após a alta")
+        st.markdown('<div style="height:12px"></div>', unsafe_allow_html=True)
+        g2 = st.columns(2)
+        if t_cons is not None:
+            kpi(g2[0], f"{br(t_cons['ate_12m_pct'])}%", "com consulta em 12 meses",
+                f"cardiologista: {br(t_card['ate_12m_pct'])}%" if t_card is not None else "")
+        kpi(g2[1], faixa_txt, "RR de reinternação com cardiologista",
+            "direção favorável, mas impreciso · exploratório")
+        if reg is not None and not reg.empty:
+            r = reg.sort_values("pct_sem_consulta")
+            fig = go.Figure(go.Bar(
+                x=r["pct_sem_consulta"], y=r["regiao"], orientation="h", marker_color=CORAL,
+                text=[f"{br(v)}%" for v in r["pct_sem_consulta"]], textposition="inside",
+                insidetextanchor="end", textfont=dict(color="white"),
+                hovertemplate="%{y}: %{x:.1f}% sem consulta<extra></extra>"))
+            layout(fig, 250)
+            fig.update_layout(margin=dict(l=10, r=10, t=36, b=10),
+                              title=dict(text="Sem consulta em 3 meses, por região", font=dict(size=14), x=0))
+            fig.update_xaxes(range=[0, 100], ticksuffix="%", showgrid=False)
+            st.plotly_chart(fig, config=CONFIG)
+        st.caption("RR < 1 = menos reinternação. Associação, não causalidade. Detalhes nas próximas abas.")
         st.markdown(f"""<div class="cartao" style="border-left:5px solid {CORAL}"><h4>Implicação para o SUS</h4>
-A 1ª alta por IC é uma janela perdida. Proposta: reavaliação garantida em até 14 dias, priorizada por risco,
-com teleconsulta onde faltam cardiologistas ou a fila passa do limite — e este painel como indicador de
-acompanhamento.</div>""", unsafe_allow_html=True)
+A 1ª alta por IC é uma janela perdida: <b>reavaliação em até 14 dias, priorizada por risco</b>,
+com teleconsulta onde faltam cardiologistas.</div>""", unsafe_allow_html=True)
 
 # ----------------------------------------------------------------------------
 # 2. Lacuna
